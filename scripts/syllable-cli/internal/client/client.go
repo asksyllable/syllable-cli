@@ -2,6 +2,7 @@ package client
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -158,16 +159,21 @@ func redactValue(v interface{}) {
 
 // Do performs an HTTP request and returns the response body, status code, and error.
 func (c *Client) Do(method, path string, body interface{}) ([]byte, int, error) {
+	data, status, _, err := c.do(context.Background(), method, path, body)
+	return data, status, err
+}
+
+func (c *Client) do(ctx context.Context, method, path string, body interface{}) ([]byte, int, http.Header, error) {
 	path, err := c.requestPath(method, path)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, nil, err
 	}
 	var bodyBytes []byte
 	if body != nil {
 		var err error
 		bodyBytes, err = json.Marshal(body)
 		if err != nil {
-			return nil, 0, fmt.Errorf("marshaling request body: %w", err)
+			return nil, 0, nil, fmt.Errorf("marshaling request body: %w", err)
 		}
 	}
 
@@ -188,7 +194,7 @@ func (c *Client) Do(method, path string, body interface{}) ([]byte, int, error) 
 		}
 		c.addDryRunHeaders(out, path)
 		data, _ := json.Marshal(out)
-		return nil, 0, &DryRunResult{Output: data}
+		return nil, 0, nil, &DryRunResult{Output: data}
 	}
 
 	var bodyReader io.Reader
@@ -197,9 +203,9 @@ func (c *Client) Do(method, path string, body interface{}) ([]byte, int, error) 
 	}
 
 	url := c.BaseURL + path
-	req, err := http.NewRequest(method, url, bodyReader)
+	req, err := http.NewRequestWithContext(ctx, method, url, bodyReader)
 	if err != nil {
-		return nil, 0, fmt.Errorf("creating request: %w", err)
+		return nil, 0, nil, fmt.Errorf("creating request: %w", err)
 	}
 
 	c.setRequestHeaders(req, path, "application/json")
@@ -223,13 +229,13 @@ func (c *Client) Do(method, path string, body interface{}) ([]byte, int, error) 
 
 	resp, err := c.execute(req, nil)
 	if err != nil {
-		return nil, 0, fmt.Errorf("executing request: %w", err)
+		return nil, 0, nil, fmt.Errorf("executing request: %w", err)
 	}
 	defer resp.Body.Close()
 
 	data, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, resp.StatusCode, fmt.Errorf("reading response body: %w", err)
+		return nil, resp.StatusCode, resp.Header, fmt.Errorf("reading response body: %w", err)
 	}
 
 	if c.Verbose {
@@ -243,10 +249,10 @@ func (c *Client) Do(method, path string, body interface{}) ([]byte, int, error) 
 	}
 
 	if resp.StatusCode >= 400 {
-		return data, resp.StatusCode, &APIError{StatusCode: resp.StatusCode, Body: data}
+		return data, resp.StatusCode, resp.Header, &APIError{StatusCode: resp.StatusCode, Body: data}
 	}
 
-	return data, resp.StatusCode, nil
+	return data, resp.StatusCode, resp.Header, nil
 }
 
 // maskKey returns the API key with the middle portion replaced by asterisks.

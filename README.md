@@ -436,6 +436,11 @@ syllable sessions latency <id>
 syllable sessions recording <id>
 ```
 
+Fresh sessions can return `SESSION_NOT_YET_AVAILABLE` while their details are processing.
+`sessions get` preserves that pending JSON response and prints a clear pending message in table
+mode. Use `sessions get <id> --wait-timeout 2m` for bounded polling with backoff and `Retry-After`.
+The default `--wait-timeout 0` performs one request so automated test runners can own their deadline.
+
 ### Outbound
 
 Outbound campaigns are planned calling efforts — they define the agent making calls, the caller ID shown to recipients, the call rate per hour, and operating hours. Batches are CSV contact lists attached to a campaign; the CSV must include `reference_id` (unique identifier) and `target` (E.164 phone number, e.g., `+14155551234`). Additional CSV columns are passed as variables to the agent prompt. A campaign can have multiple batches.

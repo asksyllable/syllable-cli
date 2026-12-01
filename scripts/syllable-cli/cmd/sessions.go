@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/url"
 	"os"
+	"time"
 
 	"github.com/asksyllable/syllable-cli/internal/output"
 	"github.com/spf13/cobra"
@@ -177,18 +178,23 @@ func sessionsListCmd() *cobra.Command {
 }
 
 func sessionsGetCmd() *cobra.Command {
-	return &cobra.Command{
+	var waitTimeout time.Duration
+	cmd := &cobra.Command{
 		Use:   "get <session-id>",
 		Short: "Get a session by ID",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			data, _, err := apiClient.Get("/api/v1/sessions/" + url.PathEscape(args[0]))
+			data, status, err := apiClient.GetSession(cmd.Context(), args[0], waitTimeout)
 			if err != nil {
 				return err
 			}
 
 			if getOutputFmt() == "json" {
 				output.PrintJSON(data)
+				return nil
+			}
+			if status == 202 {
+				fmt.Fprintln(cmd.OutOrStdout(), "Session details are still processing. Try again later.")
 				return nil
 			}
 
@@ -241,6 +247,8 @@ func sessionsGetCmd() *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().DurationVar(&waitTimeout, "wait-timeout", 0, "Maximum time to wait for pending session details (for example 2m; 0 returns immediately)")
+	return cmd
 }
 
 func sessionsTranscriptCmd() *cobra.Command {

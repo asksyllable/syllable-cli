@@ -359,6 +359,11 @@ syllable tools history <tool-id> [--page N] [--limit N] [--order-by-direction as
 **`history` columns:** VERSION, OPERATION, NAME, UPDATED_BY, CREATED_AT, COMMENTS
 
 ### Sessions
+
+`sessions get <id> --wait-timeout 2m` polls only documented `SESSION_NOT_YET_AVAILABLE` responses,
+with bounded backoff and `Retry-After`. The default is `--wait-timeout 0` (one request). An exhausted
+wait preserves the pending JSON body rather than fabricating a Session. Table output says the
+details are still processing. Other statuses retain their normal behavior.
 Individual voice or chat conversations. Captures transcript, AI summary, tool calls with arguments and API responses, duration, channel, user ID, labels, recording, and is_test flag. Read-only — no create/update/delete.
 ```bash
 syllable sessions list [--page N] [--limit N] [--start-date DATE] [--end-date DATE] [--search TEXT] [--search-field FIELD] [--include-test]
