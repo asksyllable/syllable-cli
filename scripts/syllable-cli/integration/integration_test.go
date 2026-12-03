@@ -345,7 +345,7 @@ func TestToolsCRUD(t *testing.T) {
 		t.Skip("SYLLABLE_TOOL_SERVICE_ID not set; skipping tool tests")
 	}
 
-	toolName := fmt.Sprintf("test-integ-tool-%d", os.Getpid())
+	toolName := "test-integ-tool-" + runID
 
 	f := writeTempJSON(t, integrationToolBody(t, toolName, serviceID, "Integration test tool"))
 
