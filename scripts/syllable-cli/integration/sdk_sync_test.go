@@ -111,7 +111,7 @@ func TestAgentCardClick(t *testing.T) {
 	if os.Getenv("SYLLABLE_RUN_KNOWN_BROKEN") == "" {
 		t.Skip("known server-side failure (#192); set SYLLABLE_RUN_KNOWN_BROKEN=1 to run")
 	}
-	testID := fmt.Sprintf("cli-card-click-%d", os.Getpid())
+	testID := "cli-card-click-" + runID
 	sendTestMessage(t, agentID, "--test-id", testID, "--session-start", "--text", "")
 	out := mustRunCLI(t, "agents", "card-click", testID, "--action-id", "test-action", "--action-type", "cta")
 	assertContains(t, string(out), "status")

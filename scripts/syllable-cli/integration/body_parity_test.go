@@ -4,7 +4,6 @@ package integration_test
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
 	"strconv"
 	"testing"
@@ -21,7 +20,7 @@ func TestAgentTestMessageFullBody(t *testing.T) {
 	}
 	body := map[string]interface{}{
 		"agent_id":           agentID,
-		"test_id":            fmt.Sprintf("cli-full-body-%d", os.Getpid()),
+		"test_id":            "cli-full-body-" + runID,
 		"service_name":       "test",
 		"source":             "cli-body-parity-test",
 		"session_start":      true,
