@@ -603,6 +603,17 @@ func TestChannelsTwilioVerifyA2p(t *testing.T) {
 	assertContains(t, string(out), "a2p_approved")
 }
 
+func TestChannelsTwilioSmsSetupOptions(t *testing.T) {
+	// Read-only. Its sibling `numbers sms-setup` changes a number's SMS setup
+	// and can purchase a number, so it has no live test.
+	channelID := os.Getenv("SYLLABLE_TEST_CHANNEL_ID")
+	if channelID == "" {
+		t.Skip("SYLLABLE_TEST_CHANNEL_ID not set; skipping SMS setup options")
+	}
+	out := runCLIUnlessUndeployed(t, "sms-setup", "channels", "twilio", "numbers", "sms-setup-options", channelID)
+	assertContains(t, string(out), "services")
+}
+
 // ---------------------------------------------------------------------------
 // Bridge Phrases — spec-sync v0.0.3
 // ---------------------------------------------------------------------------

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -86,16 +87,25 @@ func loadSDKOperations() (map[string]sdkOperation, error) {
 						}
 					}
 				}
-				sort.Strings(accepts)
-				operation.Accept = strings.Join(accepts, ", ")
-				if operation.Accept == "" {
-					operation.Accept = "*/*"
-				}
+				operation.Accept = joinAccept(accepts)
 				sdkOperations[operation.ID] = operation
 			}
 		}
 	})
 	return sdkOperations, sdkOperationsErr
+}
+
+// joinAccept builds an Accept header from an operation's response media
+// types. Several success statuses can share one media type (a 200 and a 202
+// that both return application/json), so each type is listed once, as the
+// SDK sends it. No media types means any response is acceptable.
+func joinAccept(accepts []string) string {
+	if len(accepts) == 0 {
+		return "*/*"
+	}
+	sorted := append([]string(nil), accepts...)
+	sort.Strings(sorted)
+	return strings.Join(slices.Compact(sorted), ", ")
 }
 
 // bindSDKQueryParameters works for both the complete CLI and fresh resource

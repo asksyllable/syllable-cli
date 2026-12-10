@@ -259,11 +259,7 @@ func (op specOperation) accept() string {
 			}
 		}
 	}
-	if len(accepts) == 0 {
-		return "*/*"
-	}
-	sort.Strings(accepts)
-	return strings.Join(accepts, ", ")
+	return joinAccept(accepts)
 }
 
 func (op specOperation) sdk() sdkOperation {
