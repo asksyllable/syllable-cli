@@ -20,6 +20,18 @@
       "operation_id": "agent_lifecycle_summary"
     },
     {
+      "command": "channels twilio numbers sms-setup",
+      "method": "POST",
+      "path": "/api/v1/channels/twilio/{channel_id}/sms-setup",
+      "operation_id": "channels_twilio_sms_setup"
+    },
+    {
+      "command": "channels twilio numbers sms-setup-options",
+      "method": "GET",
+      "path": "/api/v1/channels/twilio/{channel_id}/sms-setup",
+      "operation_id": "channels_twilio_sms_setup_options"
+    },
+    {
       "command": "directory tag-key-exists",
       "method": "GET",
       "path": "/api/v1/directory_members/tag-key-exists",
