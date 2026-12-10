@@ -9,7 +9,9 @@ description: |
 
 A Go CLI for managing the Syllable AI platform. Source and releases: **https://github.com/asksyllable/syllable-cli**
 
-> **Docs synced to CLI v2.7.2** — bump this marker whenever these docs are updated for a new release.
+> **Docs synced to CLI v2.8.0** — bump this marker whenever these docs are updated for a new release.
+>
+> v2.8.0 (minor) highlights: spec sync with new generated commands. New command `syllable channels twilio numbers sms-setup-options`: Sms Setup Options. It's generated from the API spec; run it with `--help` for its arguments and request fields. New command `syllable channels twilio numbers sms-setup`: Sms Setup. It's generated from the API spec; run it with `--help` for its arguments and request fields. `AgentVoiceDisplayName` accepts new values: Flint - Deep, Raspy, and Warm v4, Jarnathan - Confident and Versatile v4, Jessica - Playful, Bright, Warm v4, Lauren - Friendly, Comforting and Soft v4, Vindemiatrix (Cantonese), Vindemiatrix (Swahili), Wyatt - Seasoned Mentor v4. `AgentVoiceModel` accepts new values: eleven_v4_turbo. `AgentVoiceVarName` accepts new values: elevenlabs:Flint-Deep__Raspy__and_Warmmodel:eleven_v4_turbo, elevenlabs:Jarnathan-Confident_and_Versatilemodel:eleven_v4_tur…, elevenlabs:Jessica-Playful__Bright__Warmmodel:eleven_v4_turbo, elevenlabs:Lauren-Friendly__Comforting_and_Softmodel:eleven_v4_…, elevenlabs:Wyatt-Seasoned_Mentormodel:eleven_v4_turbo, wavenet:female/sw-KE-Chirp3-HD-Vindemiatrix, wavenet:female/yue-HK-Chirp3-HD-Vindemiatrix. `SmsSetupRequest.purchase_action` accepts new values: buy, check. `SmsSetupRequest.source` accepts new values: existing, new. `PronunciationsCsvUploadResponse.warnings` is a new field. `channels available-targets`: new optional query parameter `target_mode`.
 >
 > v2.7.2 (patch) highlights: field-only spec sync. `prompts create`: `PromptCreateRequest.name` now has `maxLength: 255` (enforced by the API). `prompts update`: `PromptUpdateRequest.name` now has `maxLength: 255` (enforced by the API).
 >
