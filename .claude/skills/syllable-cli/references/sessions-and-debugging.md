@@ -57,6 +57,8 @@ syllable sessions list --start-date 2025-04-01T00:00:00Z -o json
 
 **Important:** Test sessions (created via conversation test API) may not appear in `sessions list` results. Retrieve them by direct lookup with `sessions get <session_id>` using the session ID returned by the test API.
 
+**Just-ended sessions can answer 202 (v2.8.0+).** While a session's details are still processing, `sessions get` returns HTTP 202 instead of the session. The table view prints `Session <id> exists, but its details are still processing. Retry in N seconds.` With `-o json` you get the API's body: `{"code": "SESSION_NOT_YET_AVAILABLE", "session_id": "...", "retry_after_seconds": 2, ...}`. Scripts should check for that `code` and wait `retry_after_seconds` before retrying, with a bounded number of attempts. Both cases exit 0.
+
 ## Transcript Structure
 
 `sessions transcript <session_id> -o json` returns:

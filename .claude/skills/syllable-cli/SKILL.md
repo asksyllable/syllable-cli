@@ -9,7 +9,9 @@ description: |
 
 A Go CLI for managing the Syllable AI platform. Source and releases: **https://github.com/asksyllable/syllable-cli**
 
-> **Docs synced to CLI v2.7.2** — bump this marker whenever these docs are updated for a new release.
+> **Docs synced to CLI v2.8.0** — bump this marker whenever these docs are updated for a new release.
+>
+> v2.8.0 (minor) highlights: spec sync with new generated commands. New `channels twilio numbers sms-setup-options <channel-id>` lists a Twilio channel's messaging services, SMS-capable numbers, and any pending number purchase. New `channels twilio numbers sms-setup <channel-id> --file body.json` sets up SMS on an existing number (`source: existing`) or a new one (`source: new`; `purchase_action` is `check` by default, or `buy`); it changes live telephony and `buy` purchases a number, so preview with `--dry-run`. `channels available-targets` gains `--target-mode` (voice, chat, sms, email, whatsapp) to exclude only assignments in that mode. `sessions get` can now get a 202 while a session's details are still processing: the table view says so and how long to wait, and `-o json` prints the API's body (`code: SESSION_NOT_YET_AVAILABLE`, `retry_after_seconds`). Pronunciation CSV uploads return a new `warnings` list. New voices: ElevenLabs v4 voices (Flint, Jarnathan, Jessica, Lauren, Wyatt) with voice model `eleven_v4_turbo`, and Google Vindemiatrix in Cantonese and Swahili.
 >
 > v2.7.2 (patch) highlights: field-only spec sync. `prompts create`: `PromptCreateRequest.name` now has `maxLength: 255` (enforced by the API). `prompts update`: `PromptUpdateRequest.name` now has `maxLength: 255` (enforced by the API).
 >

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"os"
 
@@ -182,13 +183,25 @@ func sessionsGetCmd() *cobra.Command {
 		Short: "Get a session by ID",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			data, _, err := apiClient.Get("/api/v1/sessions/" + url.PathEscape(args[0]))
+			data, status, err := apiClient.Get("/api/v1/sessions/" + url.PathEscape(args[0]))
 			if err != nil {
 				return err
 			}
 
 			if getOutputFmt() == "json" {
 				output.PrintJSON(data)
+				return nil
+			}
+
+			// 202: the session exists but its details are still processing.
+			// JSON output keeps the API's body (code, retry_after_seconds) for
+			// scripts; the table view says so instead of showing blank fields.
+			if status == http.StatusAccepted {
+				pending := struct {
+					RetryAfterSeconds int `json:"retry_after_seconds"`
+				}{RetryAfterSeconds: 2}
+				_ = json.Unmarshal(data, &pending)
+				fmt.Printf("Session %s exists, but its details are still processing. Retry in %d seconds.\n", args[0], pending.RetryAfterSeconds)
 				return nil
 			}
 

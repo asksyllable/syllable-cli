@@ -824,6 +824,54 @@ func TestSessionsTranscript(t *testing.T) {
 	}
 }
 
+// The API answers 202 while a session's details are still processing.
+func TestSessionsGetNotYetAvailable(t *testing.T) {
+	var path string
+	body := `{"code":"SESSION_NOT_YET_AVAILABLE","detail":"Session details are still processing.","session_id":"sess-1","retry_after_seconds":5}`
+	server := setupTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		path = r.URL.Path
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Retry-After", "5")
+		w.WriteHeader(http.StatusAccepted)
+		io.WriteString(w, body)
+	})
+	defer server.Close()
+	defer viper.Set("output", "json")
+
+	viper.Set("output", "table")
+	cmd := sessionsGetCmd()
+	cmd.SetArgs([]string{"sess-1"})
+	var err error
+	out := captureStdout(func() { err = cmd.Execute() })
+	if err != nil {
+		t.Fatalf("a 202 is not an error: %v", err)
+	}
+	if path != "/api/v1/sessions/sess-1" {
+		t.Errorf("path = %s", path)
+	}
+	if !strings.Contains(out, "still processing") || !strings.Contains(out, "Retry in 5 seconds") {
+		t.Errorf("table output should say the session is still processing, got: %s", out)
+	}
+	if strings.Contains(out, "Duration") {
+		t.Errorf("table output should not render an empty session, got: %s", out)
+	}
+
+	viper.Set("output", "json")
+	cmd = sessionsGetCmd()
+	cmd.SetArgs([]string{"sess-1"})
+	out = captureStdout(func() { err = cmd.Execute() })
+	if err != nil {
+		t.Fatalf("a 202 is not an error: %v", err)
+	}
+	var got map[string]interface{}
+	if jsonErr := json.Unmarshal([]byte(out), &got); jsonErr != nil {
+		t.Fatalf("JSON output should be the API body: %v\n%s", jsonErr, out)
+	}
+	if got["code"] != "SESSION_NOT_YET_AVAILABLE" || got["retry_after_seconds"] != 5.0 {
+		t.Errorf("JSON output should keep code and retry_after_seconds, got: %v", got)
+	}
+}
+
 func TestSessionsTimeline(t *testing.T) {
 	server := setupTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {

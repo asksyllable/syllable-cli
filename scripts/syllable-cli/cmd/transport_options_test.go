@@ -9,9 +9,27 @@ import (
 	"github.com/spf13/viper"
 )
 
+func TestJoinAcceptListsEachMediaTypeOnce(t *testing.T) {
+	for _, tc := range []struct {
+		in   []string
+		want string
+	}{
+		{nil, "*/*"},
+		{[]string{"application/json"}, "application/json"},
+		{[]string{"application/json", "application/json"}, "application/json"},
+		{[]string{"text/csv", "application/json", "text/csv"}, "application/json, text/csv"},
+	} {
+		if got := joinAccept(tc.in); got != tc.want {
+			t.Errorf("joinAccept(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
 func TestSDKRequestMediaAndDeletePolicy(t *testing.T) {
 	for _, tc := range []struct{ method, path, accept string }{
 		{"GET", "/api/v1/agents/17", "application/json"},
+		// 200 and 202 both return application/json; it's listed once.
+		{"GET", "/api/v1/sessions/17", "application/json"},
 		{"GET", "/api/v1/pronunciations/csv", "text/csv"},
 		{"DELETE", "/api/v1/pronunciations/csv", "*/*"},
 		{"DELETE", "/api/v1/organizations/sip_ip_ranges/17", "application/json"},
