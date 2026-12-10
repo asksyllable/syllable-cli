@@ -557,6 +557,8 @@ Commands for API operations that don't have a hand-written command yet are gener
 | `syllable agents get-version <agent-id> <version>` | `GET /api/v1/agents/{agent_id}/history/{version}` | Agent Version |
 | `syllable agents history <agent-id>` | `GET /api/v1/agents/{agent_id}/history` | Agent History |
 | `syllable agents lifecycle-summary` | `GET /api/v1/agents/lifecycle-summary` | Agent Lifecycle Summary |
+| `syllable channels twilio numbers sms-setup <channel-id>` | `POST /api/v1/channels/twilio/{channel_id}/sms-setup` | Sms Setup |
+| `syllable channels twilio numbers sms-setup-options <channel-id>` | `GET /api/v1/channels/twilio/{channel_id}/sms-setup` | Sms Setup Options |
 | `syllable directory tag-key-exists` | `GET /api/v1/directory_members/tag-key-exists` | Directory Tag Key Exists |
 | `syllable experiments pause <experiment-id>` | `POST /api/v1/experiments/{experiment_id}/pause` | Pause Experiment |
 | `syllable insights current-workflow-results` | `GET /api/v1/insights/workflow-results` | Current Insight Workflow Results |

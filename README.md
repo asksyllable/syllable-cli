@@ -384,6 +384,8 @@ syllable channels twilio create --file twilio.json
 syllable channels twilio numbers-list
 syllable channels twilio numbers-add --file number.json
 syllable channels twilio numbers-verify-a2p-compliance <channel-id> --phone +18042221111
+syllable channels twilio numbers sms-setup-options <channel-id>
+syllable channels twilio numbers sms-setup <channel-id> --file sms-setup.json   # changes live telephony; purchase_action "buy" buys a number
 ```
 
 ### Conversations
