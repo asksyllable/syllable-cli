@@ -568,8 +568,12 @@ func resolveEnvName() string {
 }
 
 // printEnvOverride tells status and envs readers that SYLLABLE_ENV, not the
-// default env printed above it, selects the environment for their commands.
+// default env printed above it, selects the environment for their commands. It
+// prints nothing when --env is given, because the flag outranks the variable.
 func printEnvOverride() {
+	if rootCmd.PersistentFlags().Changed("env") {
+		return
+	}
 	if env := os.Getenv("SYLLABLE_ENV"); env != "" {
 		fmt.Printf("SYLLABLE_ENV: %s (overrides the default env)\n", env)
 	}

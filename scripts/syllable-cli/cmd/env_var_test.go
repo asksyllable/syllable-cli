@@ -116,5 +116,9 @@ func TestStatusAndEnvsReportSyllableEnv(t *testing.T) {
 		if err != nil || strings.Contains(out, "SYLLABLE_ENV") {
 			t.Errorf("%s without SYLLABLE_ENV: %v, unexpected override in:\n%s", command, err, out)
 		}
+		out, err = runCLIProcess(t, "dev", "--config", config, "--env", "prod", command)
+		if err != nil || strings.Contains(out, "SYLLABLE_ENV") {
+			t.Errorf("%s with --env prod and SYLLABLE_ENV=dev: %v, unexpected override in:\n%s", command, err, out)
+		}
 	}
 }
