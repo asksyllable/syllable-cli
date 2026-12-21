@@ -61,7 +61,9 @@ func envsCmd() *cobra.Command {
 				defaultEnv = "prod"
 			}
 			fmt.Printf("Default org: %s\n", defaultOrg)
-			fmt.Printf("Default env: %s\n\n", defaultEnv)
+			fmt.Printf("Default env: %s\n", defaultEnv)
+			printEnvOverride()
+			fmt.Println()
 
 			sortedEnvs := make([]string, 0, len(envSet))
 			for e := range envSet {

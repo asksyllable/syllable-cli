@@ -308,7 +308,7 @@ func init() {
 	// Global flags
 	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default: ~/.syllable/config.yaml)")
 	rootCmd.PersistentFlags().StringVar(&orgName, "org", "", "Organization name (e.g. sandbox)")
-	rootCmd.PersistentFlags().StringVar(&envName, "env", "", "Named environment — sets base URL from config (default: prod)")
+	rootCmd.PersistentFlags().StringVar(&envName, "env", "", "Named environment — sets base URL from config (default: SYLLABLE_ENV, then default_env, then prod)")
 	rootCmd.PersistentFlags().StringVarP(&outputFmt, "output", "o", "table", "Output format: table or json")
 	rootCmd.PersistentFlags().BoolVar(&dryRun, "dry-run", false, "Print the request that would be sent without executing it")
 	rootCmd.PersistentFlags().BoolVar(&debugMode, "debug", false, "Print HTTP request and response details to stderr")
@@ -330,6 +330,9 @@ func init() {
 	// Bind flags to viper
 	viper.BindPFlag("org", rootCmd.PersistentFlags().Lookup("org"))
 	viper.BindPFlag("env", rootCmd.PersistentFlags().Lookup("env"))
+	// Without this, SYLLABLE_ENV=dev is silently ignored and requests go to
+	// default_env, usually prod. An explicit --env still wins.
+	viper.BindEnv("env", "SYLLABLE_ENV")
 	viper.BindPFlag("output", rootCmd.PersistentFlags().Lookup("output"))
 
 	addHandWrittenCommands(rootCmd)
@@ -548,7 +551,7 @@ func resolveAPIKey() (string, error) {
 				names = append(names, e)
 			}
 			sort.Strings(names)
-			return "", fmt.Errorf("org %q has per-environment keys (%s) but no environment was specified — use --env <name> or set default_env in `syllable setup`", org, strings.Join(names, ", "))
+			return "", fmt.Errorf("org %q has per-environment keys (%s) but no environment was specified — use --env <name>, SYLLABLE_ENV, or set default_env in `syllable setup`", org, strings.Join(names, ", "))
 		}
 		return "", fmt.Errorf("no api_key found for org %q — run `syllable setup` to configure it", org)
 	}
@@ -562,6 +565,14 @@ func resolveEnvName() string {
 		return env
 	}
 	return viper.GetString("default_env")
+}
+
+// printEnvOverride tells status and envs readers that SYLLABLE_ENV, not the
+// default env printed above it, selects the environment for their commands.
+func printEnvOverride() {
+	if env := os.Getenv("SYLLABLE_ENV"); env != "" {
+		fmt.Printf("SYLLABLE_ENV: %s (overrides the default env)\n", env)
+	}
 }
 
 // resolveBaseURL determines the base URL from config.
