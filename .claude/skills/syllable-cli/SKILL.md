@@ -155,6 +155,12 @@ If `default_org` is set in `~/.syllable/config.yaml`, it's used when `--org` is 
 | `--dry-run` | -- | `false` | Preview API requests without executing them |
 | `--debug` | -- | `false` | Print HTTP request/response details to stderr |
 
+**Safety switches:** the user can set these environment variables. If one refuses a command, tell them and let them decide. Never turn a switch off yourself. `--dry-run` always works, and `syllable status` lists the switches that are set.
+
+- `SYLLABLE_READONLY=true` refuses every change. Lookups, test messages, and voice samples still work.
+- `SYLLABLE_ALLOW_DELETE=false` refuses every delete, even with `--yes`. When the user approves one exact delete, put `SYLLABLE_ALLOW_DELETE=true` in front of that command.
+- `SYLLABLE_WRITE_LOG=/full/path/writes.log` records every change that is sent (time, org, env, command, ID, result), without its contents. A result of `unknown` means no answer came, so check whether the change went through.
+
 ## Common List Flags
 
 For SDK 1.0.68 parameter parity, inspect each command's `--help`: sorting, date filters, API projection (`--api-fields`, separate from table `--fields`), repeated paired `--search-fields` / `--search-values`, and operation-specific filters are exposed wherever declared by the SDK. Repeat each plural search option per value; commas within values are literal. Explicit empty, zero, and false values are preserved.
