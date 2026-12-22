@@ -697,7 +697,7 @@ func confirmAction(cmd *cobra.Command, args []string, warning string) error {
 	if !isStdinTTY() {
 		return fmt.Errorf("refusing to run %q without confirmation; pass --yes to confirm non-interactively", target)
 	}
-	fmt.Fprintf(os.Stderr, "About to run: %s\n%s Continue? [y/N]: ", target, warning)
+	fmt.Fprintf(os.Stderr, "About to run: %s\nTarget: %s\n%s Continue? [y/N]: ", target, confirmTarget(), warning)
 	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
 	switch strings.ToLower(strings.TrimSpace(line)) {
 	case "y", "yes":
@@ -705,6 +705,40 @@ func confirmAction(cmd *cobra.Command, args []string, warning string) error {
 	default:
 		return fmt.Errorf("aborted")
 	}
+}
+
+// confirmTarget names the org and environment a confirmed command will run
+// against, and where the environment came from, so an exported SYLLABLE_ENV or
+// a default_env can't send a delete somewhere the user didn't expect.
+func confirmTarget() string {
+	org := strings.ToLower(viper.GetString("org"))
+	if org == "" {
+		org = strings.ToLower(viper.GetString("default_org"))
+	}
+	return describeTarget(org, os.Getenv("SYLLABLE_API_KEY") != "", resolveEnvName(),
+		rootCmd.PersistentFlags().Changed("env"), os.Getenv("SYLLABLE_ENV") != "")
+}
+
+// describeTarget formats confirmTarget's line. The environment's source
+// follows resolveEnvName's order: --env, then SYLLABLE_ENV, then default_env,
+// then the built-in prod.
+func describeTarget(org string, keyFromEnv bool, env string, envFlag, envVar bool) string {
+	switch {
+	case keyFromEnv:
+		org = "the one SYLLABLE_API_KEY belongs to"
+	case org == "":
+		org = "none set"
+	}
+	source := "default_env"
+	switch {
+	case envFlag:
+		source = "--env"
+	case envVar:
+		source = "SYLLABLE_ENV"
+	case env == "":
+		env, source = "prod", "built-in default"
+	}
+	return fmt.Sprintf("org %s, env %s (from %s)", org, env, source)
 }
 
 // isStdinTTY reports whether stdin is connected to a terminal (vs a pipe/file),
