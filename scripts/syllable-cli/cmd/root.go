@@ -338,7 +338,7 @@ func init() {
 
 	// Global flags
 	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default: ~/.syllable/config.yaml)")
-	rootCmd.PersistentFlags().StringVar(&orgName, "org", "", "Organization name (e.g. sandbox)")
+	rootCmd.PersistentFlags().StringVar(&orgName, "org", "", "Organization name, or another name you gave it in setup (e.g. sandbox)")
 	rootCmd.PersistentFlags().StringVar(&envName, "env", "", "Named environment — sets base URL from config (default: SYLLABLE_ENV, then default_env, then prod)")
 	rootCmd.PersistentFlags().StringVarP(&outputFmt, "output", "o", "table", "Output format: table or json")
 	rootCmd.PersistentFlags().BoolVar(&dryRun, "dry-run", false, "Print the request that would be sent without executing it")
@@ -551,7 +551,10 @@ func resolveAPIKey() (string, error) {
 	orgs := viper.GetStringMap("orgs")
 	orgData, ok := orgs[org]
 	if !ok {
-		return "", fmt.Errorf("org %q not found in ~/.syllable/config.yaml — run `syllable setup` to add it", org)
+		if same := orgsCalled(org); len(same) > 1 {
+			return "", fmt.Errorf("%q is another name for more than one org (%s). Use the org's own name, or change its other names in `syllable setup`", org, strings.Join(same, ", "))
+		}
+		return "", fmt.Errorf("org %q not found in ~/.syllable/config.yaml. Run `syllable setup` to add it, or to make it another name for an org you have", org)
 	}
 	orgMap, ok := orgData.(map[string]interface{})
 	if !ok {
@@ -743,12 +746,49 @@ func confirmTarget() string {
 		rootCmd.PersistentFlags().Changed("env"), os.Getenv("SYLLABLE_ENV") != "")
 }
 
-// currentOrg returns the org from --org, or else default_org in config.
+// currentOrg returns the org from --org, or else default_org in config. Either
+// can be one of the org's other names; the answer is its name in config.
 func currentOrg() string {
-	if org := viper.GetString("org"); org != "" {
-		return strings.ToLower(org)
+	name := viper.GetString("org")
+	if name == "" {
+		name = viper.GetString("default_org")
 	}
-	return strings.ToLower(viper.GetString("default_org"))
+	name = strings.ToLower(strings.TrimSpace(name))
+	if orgs := orgsCalled(name); len(orgs) == 1 {
+		return orgs[0]
+	}
+	return name
+}
+
+// orgsCalled returns the orgs in config that a name can mean: the one with that
+// name, or else every one that has it among its other names.
+func orgsCalled(name string) []string {
+	orgs := viper.GetStringMap("orgs")
+	if _, ok := orgs[name]; ok {
+		return []string{name}
+	}
+	var found []string
+	for org, data := range orgs {
+		for _, other := range otherOrgNames(data) {
+			if strings.EqualFold(other, name) {
+				found = append(found, org)
+				break
+			}
+		}
+	}
+	sort.Strings(found)
+	return found
+}
+
+// otherOrgNames returns the extra names in an org's config entry.
+func otherOrgNames(org interface{}) []string {
+	entry, _ := org.(map[string]interface{})
+	list, _ := entry["aliases"].([]interface{})
+	names := make([]string, 0, len(list))
+	for _, name := range list {
+		names = append(names, fmt.Sprint(name))
+	}
+	return names
 }
 
 // describeTarget formats confirmTarget's line. The environment's source

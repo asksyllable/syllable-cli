@@ -45,6 +45,7 @@ This opens a browser UI where the user can safely manage all orgs, API keys, and
 - "Add a new environment"
 - "Update my API key"
 - "Set up credentials for [org]"
+- "Call [org] something shorter" (setup has an **Other names** field, and `--org` accepts those names too)
 - "I'm getting auth errors" (may need a key update)
 - First use — if `~/.syllable/config.yaml` doesn't exist or has no orgs configured
 
@@ -66,7 +67,7 @@ syllable status
 ```
 
 This shows each configured org, its environment(s), and whether an API key is present. Use it to:
-- **Resolve vague user references** — e.g., "acme" → find the matching configured org name like `acme-health` or `acme`
+- **Resolve vague user references** — e.g., "acme" → find the matching configured org name like `acme-health` or `acme`. An org's other names are listed after "also called", and `--org` accepts them
 - **Discover org naming conventions** — see the exact short names configured
 - **Confirm the target before executing** — especially for create, update, or delete operations
 - **Verify environment** — ensure you're targeting prod vs. staging vs. dev

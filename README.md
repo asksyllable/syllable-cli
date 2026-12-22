@@ -100,6 +100,7 @@ default_org: acme
 
 orgs:
   acme:
+    aliases: [ah, acme-health]
     api_key: sk-prod-...
     envs:
       staging:
@@ -111,6 +112,8 @@ environments:
 ```
 
 An org's `api_key` covers every environment that has no key of its own under `envs`.
+
+`aliases` are other names for the org, which `syllable setup` shows as **Other names**. Each one works with `--org`, so `--org ah` means `--org acme`. Two orgs can't share a name.
 
 Built-in environment alias (no config needed): `prod`. Other environments come from `syllable setup`.
 
@@ -172,7 +175,7 @@ These flags work on every command:
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--org NAME` | `default_org` in config | Select org (looks up API key from config) |
+| `--org NAME` | `default_org` in config | Select org by its name or one of its other names (looks up API key from config) |
 | `--env NAME` | `SYLLABLE_ENV`, then `default_env` in config | Select environment (`prod` is built-in; others from config) |
 | `--yes` / `-y` | — | Skip the confirmation prompt on destructive commands |
 | `--output` / `-o` | `table` | Output format: `table` or `json` |
