@@ -164,6 +164,17 @@ syllable prompts supported-llms [--selected-model MODEL]
 
 **Get fields:** ID, Name, Type, Description, Version, Agent Count, Last Updated, Context
 
+## Models
+```bash
+syllable models usage --retiring              # everything on a model that is shutting off, soonest first
+syllable models usage --model gpt-4.1         # one model at every provider; also openai/gpt-4.1 or "gpt-4*"
+syllable models usage -o json                 # every model, one item per prompt or insight tool
+```
+
+**Table columns:** MODEL, SHUTS_OFF, TYPE, ID, NAME, USED_BY (one row per agent or workflow)
+
+**JSON fields:** `provider`, `model`, `status` (`active`, `deprecated`, `retired`, or `unlisted` when the catalog no longer has it), `sunset_date`, `type` (`prompt` or `insight_tool`), `id`, `name`, `used_by` (`type`, `id`, `name`, and `status` for workflows)
+
 **Inline create defaults:** Includes empty `llm_config` map.
 
 **LLM Config:** Always run `syllable prompts supported-llms` before setting LLM config — it returns valid provider/model/version combos. See `gotchas.md` for LLM config validation rules and other platform gotchas.
