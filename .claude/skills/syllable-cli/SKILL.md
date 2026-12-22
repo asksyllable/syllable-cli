@@ -148,7 +148,7 @@ If `default_org` is set in `~/.syllable/config.yaml`, it's used when `--org` is 
 | Flag | Env Var | Default | Description |
 |------|---------|---------|-------------|
 | `--org` | -- | `default_org` in config | Org name to look up API key (e.g. `acme`, `globex`) |
-| `--env` | -- | `default_env` or `prod` | Named environment — selects its configured base URL and per-org credentials |
+| `--env` | `SYLLABLE_ENV` | `default_env` or `prod` | Named environment — selects its configured base URL and per-org credentials |
 | `--output` / `-o` | -- | `table` | Output format: `table` or `json` |
 | `--fields` | -- | -- | Comma-separated columns to show in table output (e.g. `id,name,type`) |
 | `--config` | -- | `~/.syllable/config.yaml` | Config file path |

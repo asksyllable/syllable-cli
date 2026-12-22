@@ -168,7 +168,7 @@ These flags work on every command:
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--org NAME` | `default_org` in config | Select org (looks up API key from config) |
-| `--env NAME` | `default_env` in config | Select environment (`prod` is built-in; others from config) |
+| `--env NAME` | `SYLLABLE_ENV`, then `default_env` in config | Select environment (`prod` is built-in; others from config) |
 | `--yes` / `-y` | — | Skip the confirmation prompt on destructive commands |
 | `--output` / `-o` | `table` | Output format: `table` or `json` |
 | `--fields` | — | Columns to show in table output (e.g. `id,name`) |

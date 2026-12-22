@@ -147,7 +147,7 @@ If `default_org` is set in `~/.syllable/config.yaml`, it's used when `--org` is 
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--org` | `default_org` in config | Org name — selects the API key from config |
-| `--env` | `default_env` in config (or `prod`) | Named environment — selects base URL from config |
+| `--env` | `SYLLABLE_ENV`, then `default_env` in config (or `prod`) | Named environment — selects base URL from config |
 | `--output` / `-o` | `table` | Output format: `table` or `json` |
 | `--fields` | — | Comma-separated columns to show in table output (e.g. `id,name,type`) |
 | `--dry-run` | `false` | Print the HTTP request that would be sent without executing it |
