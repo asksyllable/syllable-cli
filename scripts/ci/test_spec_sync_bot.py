@@ -93,3 +93,33 @@ class Followups(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SkillMarker(unittest.TestCase):
+    def bump(self, text, version="v9.9.9"):
+        import tempfile
+        with tempfile.NamedTemporaryFile("w+", suffix=".md", delete=False) as f:
+            f.write(text)
+        self.addCleanup(os.unlink, f.name)
+        with mock.patch.object(spec_sync_bot, "SKILL", f.name):
+            spec_sync_bot.bump_skill_marker(version, ["Note."], False)
+        return open(f.name).read()
+
+    def test_keeps_newest_three_highlights(self):
+        old = "".join(f">\n> v1.{i}.0 (patch) highlights: old {i}.\n" for i in (4, 3, 2, 1))
+        text = "# Skill\n\n> **Docs synced to CLI v1.4.0** (marker)\n" + old + "\n## Next\n"
+        out = self.bump(text)
+        self.assertIn("> **Docs synced to CLI v9.9.9** (marker)\n>\n> v9.9.9 (patch) highlights: field-only spec sync. Note.\n>\n> v1.4.0", out)
+        self.assertIn("v1.3.0", out)
+        self.assertNotIn("v1.2.0", out)
+        self.assertNotIn("v1.1.0", out)
+        self.assertTrue(out.endswith("old 3.\n\n## Next\n"))
+
+    def test_few_highlights_and_marker_at_end_of_file(self):
+        out = self.bump("> **Docs synced to CLI v1.0.0**")
+        self.assertEqual(out, "> **Docs synced to CLI v9.9.9**\n>\n> v9.9.9 (patch) highlights: field-only spec sync. Note.")
+
+    def test_non_highlight_lines_are_kept(self):
+        out = self.bump("> **Docs synced to CLI v1.0.0**\n>\n> Read the gotchas first.\n>\n> v1.0.0 (patch) highlights: a.\n")
+        self.assertIn("> Read the gotchas first.\n>\n> v9.9.9", out)
+        self.assertIn("v1.0.0 (patch) highlights: a.", out)

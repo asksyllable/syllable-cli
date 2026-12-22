@@ -41,6 +41,10 @@ REPO = os.environ.get("GITHUB_REPOSITORY", "asksyllable/syllable-cli")
 BOT_BRANCH = "spec-sync/bot"
 SPEC = "scripts/syllable-cli/internal/spec/openapi.json"
 SKILL = ".claude/skills/syllable-cli/SKILL.md"
+# The usage skill loads on every use, so it keeps only the newest release
+# highlights; older ones stay in the GitHub release notes.
+KEEP_HIGHLIGHTS = 3
+HIGHLIGHT = re.compile(r"^> v\d+\.\d+\.\d+ \(")
 FOLLOWUP_LABEL = "cli-followup"
 # The routine finds a hand-over by the upstream spec's sha256 (`shasum -a 256`).
 RECONCILE_MARKER = "<!-- spec-sync-bot reconcile delta: {delta} spec: {spec} -->"
@@ -137,8 +141,16 @@ def bump_skill_marker(version, notes, new_commands):
         return
     kind = "(minor) highlights: spec sync with new generated commands." if new_commands else "(patch) highlights: field-only spec sync."
     highlight = f"> {version} {kind} " + " ".join(notes)
-    replacement = f"> **Docs synced to CLI {version}**{m.group(1)}\n>\n{highlight}"
-    text = text[:m.start()] + replacement + text[m.end():]
+    # The marker's blockquote: the marker line plus every "> ..." line after it.
+    end = m.end()
+    while text.startswith("\n>", end):
+        nl = text.find("\n", end + 1)
+        end = len(text) if nl == -1 else nl
+    rest = [l for l in text[m.end():end].split("\n")[1:] if l.strip() != ">"]
+    highlights = [highlight] + [l for l in rest if HIGHLIGHT.match(l)]
+    other = [l for l in rest if not HIGHLIGHT.match(l)]
+    block = [f"> **Docs synced to CLI {version}**{m.group(1)}"] + other + highlights[:KEEP_HIGHLIGHTS]
+    text = text[:m.start()] + "\n>\n".join(block) + text[end:]
     open(SKILL, "w").write(text)
 
 
