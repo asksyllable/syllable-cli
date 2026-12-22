@@ -1,6 +1,6 @@
 # SDK/CLI differential contracts
 
-This suite runs the published `syllable-sdk@1.0.68` implementation and a freshly
+This suite runs the published `syllable-sdk@1.0.78` implementation and a freshly
 built CLI against the same ephemeral loopback HTTP server. It reads no real CLI
 configuration, uses synthetic credentials, and makes no Syllable platform calls.
 
@@ -11,8 +11,9 @@ npm test --prefix tests/sdk-parity
 
 The pinned SDK manifest snapshots the implementation's operation IDs, generated
 function exports, schemas, and source hashes. The CLI invocations come separately
-from the reviewed `sdkOperationCommands` registry. A removed, unmapped, or changed
-operation fails the suite. All 188 allowed operations must execute without skips;
+from the reviewed `sdkOperationCommands` registry and from the generated commands'
+frozen names. A removed, unmapped, or changed operation fails the suite. All 200
+allowed operations must execute without skips;
 organization create/delete remain console-only under `AGENTS.md`.
 
 For each operation the suite checks the actual HTTP method, decoded path segments,
