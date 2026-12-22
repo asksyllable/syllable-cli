@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// TestEnvVarCLIProcess is not a real test: runCLIProcess re-executes the test
+// TestEnvVarCLIProcess is not a real test: cliProcess re-executes the test
 // binary with it to run the CLI in a clean process. Other tests call
 // viper.Set("env", ...), which outranks flags and environment variables for the
 // rest of the process and would hide a missing binding.
@@ -22,10 +22,7 @@ func TestEnvVarCLIProcess(t *testing.T) {
 	for i, arg := range os.Args {
 		if arg == "--" {
 			rootCmd.SetArgs(os.Args[i+1:])
-			if err := rootCmd.Execute(); err != nil {
-				fmt.Fprintln(os.Stderr, err)
-				os.Exit(1)
-			}
+			Execute()
 			os.Exit(0)
 		}
 	}
@@ -35,18 +32,26 @@ func TestEnvVarCLIProcess(t *testing.T) {
 // runCLIProcess runs the CLI with SYLLABLE_ENV set to envVar, or unset when "".
 func runCLIProcess(t *testing.T, envVar string, args ...string) (string, error) {
 	t.Helper()
+	var settings []string
+	if envVar != "" {
+		settings = append(settings, "SYLLABLE_ENV="+envVar)
+	}
+	out, err := cliProcess(settings, args...).CombinedOutput()
+	return string(out), err
+}
+
+// cliProcess prepares a run of the CLI with only the given SYLLABLE_ variables.
+// Its proxy setting goes nowhere, so a test that forgets to point the CLI at a
+// fake server can't reach the real API.
+func cliProcess(settings []string, args ...string) *exec.Cmd {
 	cmd := exec.Command(os.Args[0], append([]string{"-test.run=^TestEnvVarCLIProcess$", "--"}, args...)...)
 	for _, kv := range os.Environ() {
 		if !strings.HasPrefix(kv, "SYLLABLE_") {
 			cmd.Env = append(cmd.Env, kv)
 		}
 	}
-	cmd.Env = append(cmd.Env, "SYLLABLE_TEST_CLI_PROCESS=1")
-	if envVar != "" {
-		cmd.Env = append(cmd.Env, "SYLLABLE_ENV="+envVar)
-	}
-	out, err := cmd.CombinedOutput()
-	return string(out), err
+	cmd.Env = append(append(cmd.Env, "SYLLABLE_TEST_CLI_PROCESS=1", "HTTPS_PROXY=http://127.0.0.1:1"), settings...)
+	return cmd
 }
 
 // envVarTestConfig writes a config whose default_env is prod. Each env has its

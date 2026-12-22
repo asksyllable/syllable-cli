@@ -15,6 +15,9 @@ type operationEntry struct {
 	Command string `json:"command"`
 	Method  string `json:"method"`
 	Path    string `json:"path"`
+	// Access is what the safety switches take the command for: read, write, or
+	// delete (safety.go).
+	Access string `json:"access"`
 	// Flags lists the command's own flags other than --file and the query
 	// flags bound from the spec. On an operation with a request body, these are
 	// treated as flags that build the body inline (an over-approximation, so
@@ -76,6 +79,7 @@ func operationEntries(root *cobra.Command) (map[string]operationEntry, error) {
 			Command:   strings.TrimPrefix(c.CommandPath(), root.Name()+" "),
 			Method:    method,
 			Path:      path,
+			Access:    operationAccess(operations[c.Annotations["syllable.sdk.operation"]]),
 			Flags:     []string{},
 			Generated: true,
 		}
@@ -110,6 +114,7 @@ func newOperationEntry(root, target *cobra.Command, operation sdkOperation) oper
 		Command: strings.TrimPrefix(target.CommandPath(), root.Name()+" "),
 		Method:  operation.Method,
 		Path:    operation.Path,
+		Access:  operationAccess(operation),
 		Flags:   flags,
 	}
 	if len(headers) > 0 {

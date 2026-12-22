@@ -92,7 +92,10 @@ Feedback: https://github.com/asksyllable/syllable-cli/issues`,
 		if cmd.Root() == cmd && len(args) == 0 {
 			return nil
 		}
-		return initClient(cmd)
+		if err := initClient(cmd); err != nil {
+			return err
+		}
+		return applySafetySettings(apiClient, cmd, args)
 	},
 }
 
@@ -113,6 +116,10 @@ func Execute() {
 
 func printError(cmd *cobra.Command, err error) {
 	hint := hintForError(cmd, err)
+	var refused *refusedError
+	if errors.As(err, &refused) {
+		err = refused // drop wording that suggests a request was sent
+	}
 	if getOutputFmt() == "json" {
 		var apiErr *client.APIError
 		if errors.As(err, &apiErr) {
@@ -147,6 +154,10 @@ func printError(cmd *cobra.Command, err error) {
 // hintForError returns an actionable suggestion for common errors. cmd is the
 // command that failed, used to tailor hints; it may be nil.
 func hintForError(cmd *cobra.Command, err error) string {
+	var refused *refusedError
+	if errors.As(err, &refused) {
+		return refused.hint
+	}
 	// Non-API errors: missing required flags
 	msg := err.Error()
 	if strings.Contains(msg, "required flags") || strings.Contains(msg, "use --file") {
@@ -511,11 +522,7 @@ func resolveAPIKey() (string, error) {
 		return k, nil
 	}
 
-	org := strings.ToLower(viper.GetString("org"))
-	if org == "" {
-		org = strings.ToLower(viper.GetString("default_org"))
-	}
-
+	org := currentOrg()
 	if org == "" {
 		return "", nil
 	}
@@ -711,12 +718,16 @@ func confirmAction(cmd *cobra.Command, args []string, warning string) error {
 // against, and where the environment came from, so an exported SYLLABLE_ENV or
 // a default_env can't send a delete somewhere the user didn't expect.
 func confirmTarget() string {
-	org := strings.ToLower(viper.GetString("org"))
-	if org == "" {
-		org = strings.ToLower(viper.GetString("default_org"))
-	}
-	return describeTarget(org, os.Getenv("SYLLABLE_API_KEY") != "", resolveEnvName(),
+	return describeTarget(currentOrg(), os.Getenv("SYLLABLE_API_KEY") != "", resolveEnvName(),
 		rootCmd.PersistentFlags().Changed("env"), os.Getenv("SYLLABLE_ENV") != "")
+}
+
+// currentOrg returns the org from --org, or else default_org in config.
+func currentOrg() string {
+	if org := viper.GetString("org"); org != "" {
+		return strings.ToLower(org)
+	}
+	return strings.ToLower(viper.GetString("default_org"))
 }
 
 // describeTarget formats confirmTarget's line. The environment's source
