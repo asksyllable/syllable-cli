@@ -58,6 +58,7 @@ Experiments route update IDs through the URL, not the JSON body. Updates are all
 |-------|-----------|
 | Prompt updates send the full object | `prompts update` is a full PUT — include `id`, `name`, `type`, and `llm_config` (and large fields like `context`) even for a one-field change. Fetch first (`prompts get <id> -o json`), edit the JSON, resubmit; a partial body returns 422. |
 | Always set `edit_comments` on prompt create/update | Both `PromptCreateRequest` and `PromptUpdateRequest` accept `edit_comments` (string) — it's the label for that revision in version history and the quickest way to see what changed without diffing. **Always include a one-line `edit_comments`** (e.g., `"Add wheelchair-routing branch"`, `"Bump LLM to gpt-5.1"`, `"Tighten transfer guardrail"`). |
+| Don't overwrite someone else's message edit | On `custom-messages update`, set `expected_version` to the `version_number` you started from. If someone saved a newer one, the API returns 409 and saves nothing. |
 | Agent enum values | `stt_provider` expects display values like `"Deepgram Nova 3"` (not `"deepgram"`); `wait_sound` expects `"Call Center"` (not `"office"`). Check with `syllable schema get AgentSttProvider` / `syllable schema get AgentWaitSound`. |
 | Prompt text with backticks in shell | Generate prompt JSON with Python `json.dumps()`, not a shell heredoc or `echo` — zsh treats backtick characters as command substitution and strips them from the output. |
 | Service `auth_type` for public APIs | Set to `null` (not omitted) for APIs with no authentication. |

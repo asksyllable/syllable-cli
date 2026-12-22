@@ -70,6 +70,8 @@ syllable outbound batches create --file batch.json
 
 **Tip:** Create batches with `"paused": true` so you can add requests before any calls go out.
 
+**Call rate:** a batch uses the campaign's `hourly_rate` unless you set `call_rate` (attempts per hour) or `"auto_call_rate": true`, which paces the batch to finish before `expires_on`.
+
 ### Adding Requests
 
 Requests are individual contact records. Add them to a batch:
@@ -93,6 +95,8 @@ syllable outbound batches requests <batch_id> --file requests.json
 ```
 
 **Required per request:** `reference_id` (unique within batch), `target` (phone/email), `request_variables` (key-value pairs).
+
+To add contacts from a file instead, use `syllable outbound batches upload <batch_id> --file contacts.csv`. Add `--validate-only` to check the file without saving it or creating any requests.
 
 **Gotcha — deduplication:** Batches deduplicate by `target`. If multiple requests share the same phone number in a single batch, only the first is dialed — the rest are marked `DUPLICATE`. Use sequential batches for repeated calls to the same number.
 

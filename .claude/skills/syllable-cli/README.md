@@ -32,4 +32,4 @@ The reference files load on demand, not every session — `SKILL.md` stays lean 
 
 ## Keeping it current
 
-The skill docs carry a version marker (`Docs synced to CLI v…`) at the top of `SKILL.md`. When CLI behavior changes in a release, update the affected reference files and bump the marker in the same PR.
+The skill docs carry a version marker (`Docs synced to CLI v…`) at the top of `SKILL.md`. When CLI behavior changes in a release, update the affected reference files and bump the marker in the same PR. Keep the highlights of the newest three releases only, because the whole file loads every time the skill is used.
