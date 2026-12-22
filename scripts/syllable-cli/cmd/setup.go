@@ -1,11 +1,13 @@
 package cmd
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -13,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -25,25 +28,42 @@ import (
 // Config types (setup-local)
 // ---------------------------------------------------------------------------
 
+// Each Extra holds the settings the page doesn't show, such as a default
+// output format or a misplaced block, so saving writes them back instead of
+// dropping them. They are never sent to the browser or read from it.
+//
+// Each From is the name an entry had when the page loaded, so renaming it keeps
+// its key and settings. A new entry has none. Version says which save the page
+// was loaded from.
+
 type setupConfig struct {
-	DefaultOrg   string              `yaml:"default_org,omitempty"   json:"default_org"`
-	DefaultEnv   string              `yaml:"default_env,omitempty"   json:"default_env"`
-	Email        string              `yaml:"email,omitempty"         json:"email"`
-	Environments map[string]setupEnv `yaml:"environments,omitempty"  json:"environments"`
-	Orgs         map[string]setupOrg `yaml:"orgs,omitempty"          json:"orgs"`
+	DefaultOrg   string                 `yaml:"default_org,omitempty"   json:"default_org"`
+	DefaultEnv   string                 `yaml:"default_env,omitempty"   json:"default_env"`
+	Email        string                 `yaml:"email,omitempty"         json:"email"`
+	Environments map[string]setupEnv    `yaml:"environments,omitempty"  json:"environments"`
+	Orgs         map[string]setupOrg    `yaml:"orgs,omitempty"          json:"orgs"`
+	Extra        map[string]interface{} `yaml:",inline"                 json:"-"`
+	Version      int                    `yaml:"-"                       json:"version"`
 }
 
 type setupEnv struct {
-	BaseURL string `yaml:"base_url" json:"base_url"`
+	BaseURL string                 `yaml:"base_url,omitempty" json:"base_url"`
+	Extra   map[string]interface{} `yaml:",inline"            json:"-"`
+	From    string                 `yaml:"-"                  json:"from"`
 }
 
+// APIKey is the key for every environment that has none of its own in Envs.
 type setupOrg struct {
 	APIKey string                 `yaml:"api_key,omitempty" json:"api_key"`
 	Envs   map[string]setupOrgEnv `yaml:"envs,omitempty"    json:"envs"`
+	Extra  map[string]interface{} `yaml:",inline"           json:"-"`
+	From   string                 `yaml:"-"                 json:"from"`
 }
 
 type setupOrgEnv struct {
-	APIKey string `yaml:"api_key" json:"api_key"`
+	APIKey string                 `yaml:"api_key" json:"api_key"`
+	Extra  map[string]interface{} `yaml:",inline" json:"-"`
+	From   string                 `yaml:"-"       json:"from"`
 }
 
 const setupKeyPlaceholder = "__existing__"
@@ -56,7 +76,7 @@ func setupCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:     "setup",
 		Short:   "Configure orgs, API keys, and environments",
-		Long:    "Opens a browser-based UI to configure ~/.syllable/config.yaml.\nExisting API keys are never sent to the browser.",
+		Long:    "Opens a browser-based UI to configure ~/.syllable/config.yaml.\nExisting API keys are never sent to the browser.\nIf the file can't be read, setup stops and leaves it unchanged.",
 		Example: `  syllable setup`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cfgPath, err := setupConfigFilePath()
@@ -64,8 +84,10 @@ func setupCmd() *cobra.Command {
 				return fmt.Errorf("cannot determine config path: %w", err)
 			}
 
-			real := setupLoadConfig(cfgPath)
-			masked := setupMaskKeys(real)
+			session, err := openSetupSession(cfgPath)
+			if err != nil {
+				return err
+			}
 
 			ln, err := net.Listen("tcp", "127.0.0.1:0")
 			if err != nil {
@@ -83,14 +105,12 @@ func setupCmd() *cobra.Command {
 			mux := http.NewServeMux()
 			srv := &http.Server{Handler: mux}
 			done := make(chan struct{})
-			// saveMu serializes /save so concurrent submits can't race on the
-			// real/masked config; exitOnce ensures the shutdown channel is closed
-			// at most once, even if "Save & Exit" is double-clicked (#129).
-			var saveMu sync.Mutex
+			// exitOnce ensures the shutdown channel is closed at most once, even if
+			// "Save & Exit" is double-clicked (#129).
 			var exitOnce sync.Once
 
 			mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-				cfgJSON, _ := json.Marshal(masked)
+				cfgJSON, _ := json.Marshal(session.masked())
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
 				page := strings.ReplaceAll(setupHTMLPage, "%%INIT_CONFIG%%", string(cfgJSON))
 				page = strings.ReplaceAll(page, "%%CSRF_TOKEN%%", token)
@@ -109,36 +129,22 @@ func setupCmd() *cobra.Command {
 					return
 				}
 
-				saveMu.Lock()
-				defer saveMu.Unlock()
-
 				var incoming setupConfig
 				if err := json.NewDecoder(r.Body).Decode(&incoming); err != nil {
 					http.Error(w, "bad request", 400)
 					return
 				}
 
-				merged, err := setupMergeKeys(&incoming, real)
-				if err != nil {
+				if status, err := session.save(&incoming); err != nil {
 					w.Header().Set("Content-Type", "application/json")
-					w.WriteHeader(400)
+					w.WriteHeader(status)
 					json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
 					return
 				}
-
-				if err := setupWriteConfig(cfgPath, merged); err != nil {
-					w.Header().Set("Content-Type", "application/json")
-					w.WriteHeader(500)
-					json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
-					return
-				}
-
-				real = merged
-				masked = setupMaskKeys(real)
 
 				exit := r.URL.Query().Get("exit") == "true"
 				w.Header().Set("Content-Type", "application/json")
-				json.NewEncoder(w).Encode(map[string]string{"path": cfgPath})
+				json.NewEncoder(w).Encode(map[string]interface{}{"path": cfgPath, "config": session.masked()})
 				if exit {
 					exitOnce.Do(func() {
 						go func() {
@@ -225,16 +231,95 @@ func setupConfigFilePath() (string, error) {
 	return filepath.Join(home, ".syllable", "config.yaml"), nil
 }
 
-func setupLoadConfig(path string) *setupConfig {
-	cfg := &setupConfig{
-		Environments: map[string]setupEnv{},
-		Orgs:         map[string]setupOrg{},
-	}
-	data, err := os.ReadFile(path)
+// setupSession is one run of the setup page: the config file as it was last
+// read or written, and what it contains.
+type setupSession struct {
+	path    string
+	mu      sync.Mutex // serializes saves, so concurrent submits can't race (#129)
+	onDisk  []byte
+	config  *setupConfig
+	version int // goes up with each save
+}
+
+// openSetupSession reads the config the page starts from. A missing file is a
+// normal first run. Any other problem stops setup: the page would open without
+// the orgs and keys it couldn't read, and saving it would erase them.
+func openSetupSession(path string) (*setupSession, error) {
+	data, err := setupReadFile(path)
 	if err != nil {
-		return cfg
+		return nil, setupUnreadableError(path, err)
 	}
-	_ = yaml.Unmarshal(data, cfg)
+	cfg, err := setupParseConfig(data)
+	if err != nil {
+		return nil, setupUnreadableError(path, err)
+	}
+	return &setupSession{path: path, onDisk: data, config: cfg, version: 1}, nil
+}
+
+// masked is the config as the browser may see it, without API keys.
+func (s *setupSession) masked() *setupConfig {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	masked := setupMaskKeys(s.config)
+	masked.Version = s.version
+	return masked
+}
+
+// save writes the page's config, with the real key back in place of each
+// placeholder. On an error it leaves the file as it was and returns the HTTP
+// status to answer with.
+func (s *setupSession) save(incoming *setupConfig) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	// The page only knows the config it loaded. After another save, from a second
+	// tab or a second click, saving this one would undo that or mix up its keys.
+	// Another program may have changed the file too.
+	current, err := setupReadFile(s.path)
+	if err != nil {
+		return http.StatusInternalServerError, err
+	}
+	if incoming.Version != s.version || !bytes.Equal(current, s.onDisk) {
+		return http.StatusConflict, errors.New("the settings changed after this page opened, so nothing was saved. Close this tab and run `syllable setup` again")
+	}
+	merged, err := setupMergeKeys(incoming, s.config)
+	if err != nil {
+		return http.StatusBadRequest, err
+	}
+	if err := setupTidyNames(merged); err != nil {
+		return http.StatusBadRequest, err
+	}
+	data, err := yaml.Marshal(merged)
+	if err != nil {
+		return http.StatusInternalServerError, err
+	}
+	if err := setupWriteFile(s.path, data); err != nil {
+		return http.StatusInternalServerError, err
+	}
+	s.onDisk, s.config = data, merged
+	s.version++
+	return http.StatusOK, nil
+}
+
+// setupReadFile returns nil for a file that doesn't exist.
+func setupReadFile(path string) ([]byte, error) {
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	return data, err
+}
+
+func setupParseConfig(data []byte) (*setupConfig, error) {
+	var doc yaml.Node
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return nil, err
+	}
+	setupLowerSettings(&doc)
+	cfg := &setupConfig{}
+	if err := doc.Decode(cfg); err != nil {
+		return nil, err
+	}
 	if cfg.Environments == nil {
 		cfg.Environments = map[string]setupEnv{}
 	}
@@ -247,18 +332,78 @@ func setupLoadConfig(path string) *setupConfig {
 		}
 		cfg.Orgs[name] = org
 	}
-	return cfg
+	return cfg, nil
 }
 
-func setupWriteConfig(path string, cfg *setupConfig) error {
+var setupSettings = []string{"default_org", "default_env", "email", "environments", "base_url", "orgs", "envs", "api_key"}
+
+// setupLowerSettings lowercases the names of the settings the page shows. The
+// rest of the CLI ignores capitals in them, so without this the page would show
+// an "API_KEY" as missing and save a second one beside it.
+func setupLowerSettings(n *yaml.Node) {
+	for i, child := range n.Content {
+		if n.Kind == yaml.MappingNode && i%2 == 0 {
+			if name := strings.ToLower(child.Value); slices.Contains(setupSettings, name) {
+				child.Value = name
+			}
+		}
+		setupLowerSettings(child)
+	}
+}
+
+func setupUnreadableError(path string, err error) error {
+	return fmt.Errorf("couldn't read %s, so setup stopped and left it unchanged: %s. Fix the file and run `syllable setup` again, or rename it to start over", path, setupReadProblem(err))
+}
+
+// setupReadProblem says what is wrong with a config file. A type error from the
+// YAML parser quotes part of the offending value, which can be an API key, so
+// only its line number is kept.
+func setupReadProblem(err error) string {
+	var pathErr *os.PathError
+	if errors.As(err, &pathErr) {
+		return pathErr.Err.Error()
+	}
+	var typeErr *yaml.TypeError
+	if !errors.As(err, &typeErr) {
+		return strings.TrimPrefix(err.Error(), "yaml: ")
+	}
+	problems := make([]string, len(typeErr.Errors))
+	for i, problem := range typeErr.Errors {
+		problems[i] = strings.Replace(problem, "mapping key ", "", 1)
+		if !strings.Contains(problem, "already defined at line") {
+			line, _, _ := strings.Cut(problem, ":")
+			problems[i] = line + " isn't in the layout the CLI expects"
+		}
+	}
+	return strings.Join(problems, "; ")
+}
+
+// setupWriteFile replaces the config in one step, so a crash or a full disk
+// can't leave half a file behind. Only the user can read it.
+func setupWriteFile(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return err
 	}
-	data, err := yaml.Marshal(cfg)
+	if target, err := filepath.EvalSymlinks(path); err == nil {
+		path = target // a symlinked config stays a symlink
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".config-*.tmp")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, data, 0600)
+	defer os.Remove(tmp.Name()) // does nothing once the file is renamed
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }
 
 func setupMaskKeys(cfg *setupConfig) *setupConfig {
@@ -266,16 +411,20 @@ func setupMaskKeys(cfg *setupConfig) *setupConfig {
 		DefaultOrg:   cfg.DefaultOrg,
 		DefaultEnv:   cfg.DefaultEnv,
 		Email:        cfg.Email,
-		Environments: cfg.Environments,
+		Environments: map[string]setupEnv{},
 		Orgs:         map[string]setupOrg{},
+	}
+	for name, env := range cfg.Environments {
+		out.Environments[name] = setupEnv{BaseURL: env.BaseURL, From: name}
 	}
 	for name, org := range cfg.Orgs {
 		masked := setupOrg{
 			APIKey: setupMaskKey(org.APIKey),
 			Envs:   map[string]setupOrgEnv{},
+			From:   name,
 		}
 		for env, e := range org.Envs {
-			masked.Envs[env] = setupOrgEnv{APIKey: setupMaskKey(e.APIKey)}
+			masked.Envs[env] = setupOrgEnv{APIKey: setupMaskKey(e.APIKey), From: env}
 		}
 		out.Orgs[name] = masked
 	}
@@ -290,39 +439,70 @@ func setupMaskKey(k string) string {
 }
 
 // setupMergeKeys substitutes the real stored key for each "__existing__"
-// placeholder the browser holds. If a placeholder can't be resolved — which is
-// exactly what happens when an org/env was renamed — it returns an error rather
-// than writing an empty key, so the real key is never silently wiped and the
-// on-disk config is left untouched (#130).
+// placeholder the browser holds, by the name the entry had when the page loaded.
+// If a placeholder can't be resolved, it returns an error rather than writing an
+// empty key, so the real key is never silently wiped and the on-disk config is
+// left untouched (#130).
+//
+// It also restores the settings the page doesn't show. That includes a custom
+// address for prod, which the page shows but can't change.
 func setupMergeKeys(incoming *setupConfig, stored *setupConfig) (*setupConfig, error) {
+	incoming.Extra = stored.Extra
 	for name, org := range incoming.Orgs {
+		s := stored.Orgs[org.From]
+		org.Extra = s.Extra
 		if org.APIKey == setupKeyPlaceholder {
-			if s, ok := stored.Orgs[name]; ok && s.APIKey != "" {
-				org.APIKey = s.APIKey
-			} else {
-				return nil, fmt.Errorf("the API key for org %q couldn't be carried over (it looks renamed) — re-enter the key before saving", name)
+			if s.APIKey == "" {
+				return nil, fmt.Errorf("the API key for org %q couldn't be carried over. Enter the key again before saving", name)
 			}
+			org.APIKey = s.APIKey
 		}
 		for env, e := range org.Envs {
+			se := s.Envs[e.From]
+			e.Extra = se.Extra
 			if e.APIKey == setupKeyPlaceholder {
-				s, ok := stored.Orgs[name]
-				if se, ok2 := s.Envs[env]; ok && ok2 && se.APIKey != "" {
-					e.APIKey = se.APIKey
-				} else {
-					return nil, fmt.Errorf("the API key for org %q environment %q couldn't be carried over (it looks renamed) — re-enter the key before saving", name, env)
+				if se.APIKey == "" {
+					return nil, fmt.Errorf("the API key for org %q environment %q couldn't be carried over. Enter the key again before saving", name, env)
 				}
-				org.Envs[env] = e
+				e.APIKey = se.APIKey
 			}
+			org.Envs[env] = e
 		}
 		if len(org.Envs) == 0 {
 			org.Envs = nil
 		}
 		incoming.Orgs[name] = org
 	}
+	for name, env := range incoming.Environments {
+		env.Extra = stored.Environments[env.From].Extra
+		incoming.Environments[name] = env
+	}
+	if prod, ok := stored.Environments["prod"]; ok {
+		if incoming.Environments == nil {
+			incoming.Environments = map[string]setupEnv{}
+		}
+		incoming.Environments["prod"] = prod
+	}
 	if len(incoming.Environments) == 0 {
 		incoming.Environments = nil
 	}
 	return incoming, nil
+}
+
+// setupTidyNames lowercases org names, because --org ignores capitals. It
+// refuses two names that would become one, since one org would replace the other.
+func setupTidyNames(cfg *setupConfig) error {
+	cfg.DefaultOrg = strings.ToLower(cfg.DefaultOrg)
+	orgs := make(map[string]setupOrg, len(cfg.Orgs))
+	for name, org := range cfg.Orgs {
+		name = strings.ToLower(strings.TrimSpace(name))
+		if _, taken := orgs[name]; taken {
+			return fmt.Errorf("two orgs are named %q (capital letters don't count). Rename one of them", name)
+		}
+		orgs[name] = org
+	}
+	cfg.Orgs = orgs
+	return nil
 }
 
 func setupOpenBrowser(url string) {
@@ -429,7 +609,7 @@ input.input-warn:focus { border-color: var(--warn) !important; }
     <div class="row2">
       <div class="field">
         <label>Default org</label>
-        <select id="default-org"></select>
+        <select id="default-org" onchange="state.default_org = this.value"></select>
       </div>
       <div class="field">
         <label>Default environment</label>
@@ -460,22 +640,31 @@ input.input-warn:focus { border-color: var(--warn) !important; }
 <script>
 var EXISTING = '__existing__';
 var CSRF = '%%CSRF_TOKEN%%';
-var state = %%INIT_CONFIG%%;
-if (!state.environments) state.environments = {};
-if (!state.orgs) state.orgs = {};
-if (!state.default_env) state.default_env = '';
+var state;
+var saving = false;
 
-// Migrate orgs: if an org has a top-level api_key but no envs, move the key
-// into envs[default_env || 'prod'] so the UI always shows explicit env rows.
-Object.keys(state.orgs).forEach(function(n) {
-  var org = state.orgs[n];
-  if (!org.envs) org.envs = {};
-  if (org.api_key && Object.keys(org.envs).length === 0) {
-    var target = state.default_env || 'prod';
-    org.envs[target] = {api_key: org.api_key};
-    org.api_key = '';
-  }
-});
+// The page then loads what was saved, so an edit made during a save would be lost.
+function setSaving(on) { saving = document.body.inert = on; }
+
+// load shows a config from the server: the saved one when the page opens, and
+// what was written after each save.
+function load(config) {
+  state = config;
+  if (!state.environments) state.environments = {};
+  if (!state.environments.prod) state.environments.prod = {}; // always there, so its name is taken
+  if (!state.orgs) state.orgs = {};
+  if (!state.default_env) state.default_env = '';
+  Object.keys(state.orgs).forEach(function(n) {
+    if (!state.orgs[n].envs) state.orgs[n].envs = {};
+  });
+  state.default_org = findOrg(state.default_org) || '';
+  render();
+}
+
+// findOrg returns the name of the org that --org would pick for a name.
+function findOrg(name) {
+  return Object.keys(state.orgs).find(function(n) { return n.toLowerCase() === name.toLowerCase(); });
+}
 
 function render() { renderEnvs(); renderOrgs(); renderDefaults(); }
 
@@ -538,6 +727,33 @@ function warnIfEmpty(input) {
   input.addEventListener('change', check);
 }
 
+// inUse reports whether map has an entry with this name, not counting except.
+function inUse(map, name, except) {
+  return Object.keys(map).some(function(k) { return k !== except && k.toLowerCase() === name.toLowerCase(); });
+}
+
+// freeName numbers a new entry, skipping names in use so it can't replace one.
+function freeName(map, prefix) {
+  var i = 1;
+  while (inUse(map, prefix + i)) i++;
+  return prefix + i;
+}
+
+// renameKey gives map[old] the name typed into input and returns its name now.
+// It refuses a name that is already in use, because taking it over would erase
+// that entry and its API keys.
+function renameKey(map, old, input) {
+  var n = input.value.trim();
+  if (!n || n === old) return old;
+  if (inUse(map, n, old)) {
+    input.value = old;
+    alert('"' + n + '" is already in use, so the name was not changed.');
+    return old;
+  }
+  map[n] = map[old]; delete map[old];
+  return n;
+}
+
 function rmBtn(onclick) {
   var b = mk('button', 'btn-rm'); b.title = 'Remove'; b.textContent = '\u00D7';
   b.onclick = onclick; return b;
@@ -551,7 +767,7 @@ function renderEnvs() {
   var prodRow = mk('div');
   prodRow.style.cssText = 'display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:flex-end;margin-bottom:10px;opacity:0.6';
   var prodName = inp('text', 'prod', ''); prodName.disabled = true;
-  var prodURL = inp('text', 'https://api.syllable.cloud', ''); prodURL.disabled = true;
+  var prodURL = inp('text', state.environments.prod.base_url || 'https://api.syllable.cloud', ''); prodURL.disabled = true;
   var prodLock = mk('span'); prodLock.style.cssText = 'padding:8px 6px;color:var(--muted);font-size:14px;align-self:flex-end'; prodLock.textContent = '\uD83D\uDD12';
   prodRow.appendChild(labeled('Name', prodName));
   prodRow.appendChild(labeled('Base URL', prodURL));
@@ -569,15 +785,12 @@ function renderEnvs() {
 
     var nameInp = inp('text', name, 'name');
     nameInp.addEventListener('change', function() {
-      var old = saved.name; var n = nameInp.value.trim();
-      if (!n || n === old) return;
-      var v = state.environments[old]; delete state.environments[old];
-      state.environments[n] = v; saved.name = n;
+      saved.name = renameKey(state.environments, saved.name, nameInp);
     });
 
     var urlInp = inp('text', env.base_url, 'https://\u2026');
     urlInp.addEventListener('change', function() {
-      state.environments[saved.name] = {base_url: urlInp.value.trim()};
+      state.environments[saved.name].base_url = urlInp.value.trim();
     });
 
     row.appendChild(labeled('Name', nameInp));
@@ -588,8 +801,7 @@ function renderEnvs() {
 }
 
 function addEnvRow() {
-  var n = 'custom-' + (Object.keys(state.environments).length + 1);
-  state.environments[n] = {base_url: ''}; renderEnvs();
+  state.environments[freeName(state.environments, 'custom-')] = {base_url: ''}; renderEnvs();
 }
 
 function renderOrgs() {
@@ -612,17 +824,19 @@ function buildOrgCard(orgName) {
 
   var nameInp = inp('text', orgName, 'org-name');
   nameInp.addEventListener('change', function() {
-    var old = saved.name; var n = nameInp.value.trim().toLowerCase();
-    if (!n || n === old) return;
-    nameInp.value = n;
-    var v = state.orgs[old]; delete state.orgs[old];
-    state.orgs[n] = v;
-    if (state.default_org === old) state.default_org = n;
-    saved.name = n; renderDefaultOrgSelect();
+    var old = saved.name;
+    nameInp.value = nameInp.value.trim().toLowerCase();
+    saved.name = renameKey(state.orgs, old, nameInp);
+    if (state.default_org === old) state.default_org = saved.name;
+    renderDefaultOrgSelect();
   });
   var header = mk('div', 'org-header');
   header.appendChild(labeled('Org name', nameInp));
-  header.appendChild(rmBtn(function() { delete state.orgs[saved.name]; renderOrgs(); }));
+  header.appendChild(rmBtn(function() {
+    delete state.orgs[saved.name];
+    if (state.default_org === saved.name) state.default_org = '';
+    renderOrgs();
+  }));
   card.appendChild(header);
 
   var body = mk('div');
@@ -637,6 +851,23 @@ function buildEnvKeyRows(container, saved) {
   var org = state.orgs[saved.name];
   var envs = org.envs || {};
 
+  // An org can have one key for every environment without a key of its own.
+  // It has no name to edit, so its row shows what it covers.
+  if (org.api_key) {
+    var sharedRow = mk('div', 'envkey-row');
+    var covers = Object.keys(envs).length ? 'all others' : 'all';
+    var coversInp = inp('text', covers, ''); coversInp.disabled = true;
+    var sharedField = pwField('API key', org.api_key);
+    var sharedInp = sharedField.querySelector('input');
+    sharedInp.addEventListener('change', function() {
+      state.orgs[saved.name].api_key = sharedInp._getValue();
+    });
+    sharedRow.appendChild(labeled('Environment', coversInp));
+    sharedRow.appendChild(sharedField);
+    sharedRow.appendChild(rmBtn(function() { state.orgs[saved.name].api_key = ''; renderOrgs(); }));
+    container.appendChild(sharedRow);
+  }
+
   Object.keys(envs).forEach(function(envName) {
     var envSaved = {name: envName};
     var row = mk('div', 'envkey-row');
@@ -644,11 +875,7 @@ function buildEnvKeyRows(container, saved) {
     var envInp = inp('text', envName, 'environment name');
     warnIfEmpty(envInp);
     envInp.addEventListener('change', function() {
-      var old = envSaved.name; var n = envInp.value.trim();
-      if (!n || n === old) return;
-      var v = state.orgs[saved.name].envs[old];
-      delete state.orgs[saved.name].envs[old];
-      state.orgs[saved.name].envs[n] = v; envSaved.name = n;
+      envSaved.name = renameKey(state.orgs[saved.name].envs, envSaved.name, envInp);
     });
 
     var kf = pwField('API key', envs[envName].api_key || '');
@@ -676,26 +903,23 @@ function buildEnvKeyRows(container, saved) {
 }
 
 function addOrg() {
-  var n = 'new-org-' + (Object.keys(state.orgs).length + 1);
-  state.orgs[n] = {envs: {'prod': {api_key: ''}}}; renderOrgs();
+  state.orgs[freeName(state.orgs, 'new-org-')] = {envs: {'prod': {api_key: ''}}}; renderOrgs();
 }
 
 function addOrgEnv(orgName) {
-  if (!state.orgs[orgName].envs) state.orgs[orgName].envs = {};
-  var n = 'env-' + (Object.keys(state.orgs[orgName].envs).length + 1);
-  state.orgs[orgName].envs[n] = {api_key: ''}; renderOrgs();
+  var envs = state.orgs[orgName].envs;
+  envs[freeName(envs, 'env-')] = {api_key: ''}; renderOrgs();
 }
 
 function renderDefaultOrgSelect() {
   var sel = document.getElementById('default-org');
-  var prev = sel.value || state.default_org;
   sel.innerHTML = '<option value="">-- none --</option>';
   Object.keys(state.orgs).forEach(function(n) {
     var opt = document.createElement('option');
     opt.value = n; opt.textContent = n;
-    if (n === prev) opt.selected = true;
     sel.appendChild(opt);
   });
+  sel.value = state.default_org;
 }
 
 function renderDefaults() {
@@ -724,6 +948,7 @@ function validate() {
 }
 
 function save(exit) {
+  if (saving) return; // a double-click must not save twice
   collectState();
   state.default_org = document.getElementById('default-org').value;
   state.default_env = document.getElementById('default-env').value;
@@ -732,20 +957,22 @@ function save(exit) {
   var errors = validate();
   if (errors.length > 0) { alert('Please fix the following before saving:\n\n' + errors.join('\n')); return; }
 
+  // A new row left without an address is dropped. One from the file is kept,
+  // because it can hold settings the page doesn't show.
   var envsClean = {};
   Object.keys(state.environments).forEach(function(k) {
-    if (k && k !== 'prod' && state.environments[k].base_url) envsClean[k] = state.environments[k];
+    var env = state.environments[k];
+    if (k !== 'prod' && (env.base_url || env.from)) envsClean[k] = env;
   });
 
-  // Strip top-level api_key from orgs — always save as explicit env rows.
-  // Force org names to lowercase for case-insensitive matching with --org flag.
   var orgsClean = {};
   Object.keys(state.orgs).forEach(function(n) {
     var org = state.orgs[n];
-    orgsClean[n.toLowerCase()] = {envs: org.envs || {}};
+    orgsClean[n] = {from: org.from || '', api_key: org.api_key || '', envs: org.envs || {}};
   });
 
   var payload = {
+    version: state.version,
     default_org: state.default_org,
     default_env: state.default_env,
     email: state.email || '',
@@ -753,6 +980,7 @@ function save(exit) {
     orgs: orgsClean
   };
 
+  setSaving(true);
   fetch('/save?exit=' + (exit ? 'true' : 'false'), {
     method: 'POST',
     headers: {'Content-Type': 'application/json', 'X-Syllable-CSRF': CSRF},
@@ -760,15 +988,18 @@ function save(exit) {
   })
   .then(function(r) { return r.json(); })
   .then(function(data) {
-    if (data.error) { alert('Error: ' + data.error); return; }
+    if (data.error) { setSaving(false); alert('Error: ' + data.error); return; }
     if (exit) {
-      showToast('Saved \u2014 closing\u2026');
+      // Setup is over. Not every browser lets a page close its own tab.
+      document.getElementById('footer-inner').textContent = 'Saved. You can close this tab.';
       setTimeout(function() { window.close(); }, 1200);
-    } else {
-      showToast('Saved to ' + data.path);
+      return;
     }
+    setSaving(false);
+    load(data.config);
+    showToast('Saved to ' + data.path);
   })
-  .catch(function(e) { alert('Save failed: ' + e); });
+  .catch(function(e) { setSaving(false); alert('Save failed: ' + e); });
 }
 
 function showToast(msg) {
@@ -777,7 +1008,7 @@ function showToast(msg) {
   setTimeout(function() { t.classList.remove('show'); }, 3000);
 }
 
-render();
+load(%%INIT_CONFIG%%);
 </script>
 </body>
 </html>`
