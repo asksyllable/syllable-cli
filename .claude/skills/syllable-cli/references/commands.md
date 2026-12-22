@@ -112,7 +112,7 @@ syllable channels targets delete <channel-id> <target-id> --yes
 
 ```bash
 # Channel Targets
-syllable channels targets list <channel_id>
+syllable channels targets list
 syllable channels targets get <channel_id> <target_id>
 syllable channels targets create <channel_id> --file target.json
 syllable channels targets update <channel_id> <target_id> --file target.json
@@ -122,12 +122,12 @@ syllable channels targets delete <channel_id> <target_id>
 syllable channels available-targets
 
 # Twilio Integration
-syllable channels twilio get
+syllable channels twilio get <channel-id>
 syllable channels twilio create --file twilio.json
 syllable channels twilio update --file twilio.json
-syllable channels twilio numbers-list
-syllable channels twilio numbers-add --file number.json
-syllable channels twilio numbers-update --file number.json
+syllable channels twilio numbers-list <channel-id>
+syllable channels twilio numbers-add <channel-id> --file number.json
+syllable channels twilio numbers-update <channel-id> --file number.json
 syllable channels twilio numbers-verify-a2p-compliance <channel-id> --phone +18042221111   # v1.7
 syllable channels twilio numbers-verify-a2p-compliance <channel-id> --file verification.json
 ```
@@ -238,7 +238,7 @@ syllable outbound batches create --file batch.json
 syllable outbound batches update <batch_id> --file batch.json
 syllable outbound batches delete <batch_id>
 syllable outbound batches results <batch_id>
-syllable outbound batches requests <batch_id> --file requests.json
+syllable outbound batches add-requests <batch_id> --file requests.json
 syllable outbound batches remove-requests <batch_id> --file requests.json
 ```
 

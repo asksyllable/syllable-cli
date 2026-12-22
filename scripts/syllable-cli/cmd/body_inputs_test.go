@@ -213,6 +213,35 @@ func TestWorkflowActivationConvenienceFetchesEstimate(t *testing.T) {
 	}
 }
 
+// Activating acknowledges a cost, so the cost has to be on screen, and stdout
+// has to stay the API's answer.
+func TestWorkflowActivationShowsItsCost(t *testing.T) {
+	var estimate string
+	server := setupTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "GET" {
+			io.WriteString(w, `{"estimate":`+estimate+`}`)
+			return
+		}
+		io.WriteString(w, `{"id":42}`)
+	})
+	defer server.Close()
+	const shown = "Estimated cost: 45.25 a day (about 10 calls), plus 4561.00 once for 100 past calls\n"
+	for json, want := range map[string]string{
+		`{"estimated_daily_count":10,"estimated_daily_cost":45.25,"backfill_count":100,"estimated_backfill_cost":4561.00}`:     shown,
+		`{"estimated_daily_count":10,"estimated_daily_cost":"45.25","backfill_count":100,"estimated_backfill_cost":"4561.00"}`: shown,
+		`null`: "",
+	} {
+		estimate = json
+		var out string
+		if got := captureStderr(func() { out = executeBodyCommand(t, insightsWorkflowsActivateCmd(), "42") }); got != want {
+			t.Errorf("%s: printed %q, want %q", json, got, want)
+		}
+		if strings.TrimSpace(strings.Join(strings.Fields(out), "")) != `{"id":42}` {
+			t.Errorf("%s: stdout = %q, want only the API's answer", json, out)
+		}
+	}
+}
+
 func TestUsersDeleteCustomBodyAndReason(t *testing.T) {
 	for _, tc := range []struct {
 		name string

@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -175,6 +176,56 @@ func TestSDKOperationCoverage(t *testing.T) {
 		}
 	}
 	t.Logf("covered %d SDK operations; %d deliberate exclusions", covered, len(excluded))
+}
+
+// An ID with a slash, a space or a question mark must stay one part of the
+// address. Otherwise the request goes to a different endpoint.
+func TestCommandsEscapeIDs(t *testing.T) {
+	operations, err := loadSDKOperations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const id = "a/b ?c#d%"
+	body := writeTempJSON(t, `{"id":17,"name":"audit"}`)
+	previous, previousDryRun := apiClient, dryRun
+	t.Cleanup(func() { apiClient, dryRun = previous, previousDryRun })
+	apiClient = client.New("https://api.example.invalid", "unit-test")
+	apiClient.DryRun, dryRun = true, true
+	for operationID, operation := range operations {
+		argv, mapped := sdkOperationCommands[operationID]
+		if !mapped || !strings.Contains(operation.Path, "{") {
+			continue
+		}
+		if operationID == "insights_workflow_activate" {
+			argv = append(argv[:len(argv):len(argv)], "--file", "$body") // skips reading the estimate first
+		}
+		t.Run(operationID, func(t *testing.T) {
+			cmd, args, err := newSDKQueryTestRoot(t).Find(argv)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := cmd.ParseFlags(strings.Split(strings.ReplaceAll(strings.Join(args, "\n"), "$body", body), "\n")); err != nil {
+				t.Fatal(err)
+			}
+			positionals := cmd.Flags().Args()
+			for i := range positionals {
+				positionals[i] = id
+			}
+			var result *client.DryRunResult
+			if err := cmd.RunE(cmd, positionals); !errors.As(err, &result) {
+				t.Fatalf("command did not produce a dry-run request: %v", err)
+			}
+			var request struct{ URL string }
+			if err := json.Unmarshal(result.Output, &request); err != nil {
+				t.Fatal(err)
+			}
+			address, _, _ := strings.Cut(strings.TrimPrefix(request.URL, "https://api.example.invalid"), "?")
+			want := regexp.MustCompile(`\{\w+\}`).ReplaceAllLiteralString(operation.Path, url.PathEscape(id))
+			if address != want {
+				t.Errorf("%v sends its request to %s, want %s", argv, address, want)
+			}
+		})
+	}
 }
 
 type sdkAuditTransport func(*http.Request) (*http.Response, error)

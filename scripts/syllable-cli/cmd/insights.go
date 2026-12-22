@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"os"
 
 	"github.com/asksyllable/syllable-cli/internal/output"
 	"github.com/spf13/cobra"
@@ -32,7 +33,7 @@ func insightsCmd() *cobra.Command {
   syllable insights folders list
 
   # Upload a file to an insight folder
-  syllable insights folders upload-file 42 --file /path/to/recording.mp3
+  syllable insights folders upload-file 42 --file /path/to/recording.mp3 --call-id call-001
 
   # List tool configurations
   syllable insights tool-configs list
@@ -321,7 +322,7 @@ func insightsWorkflowsUpdateCmd() *cobra.Command {
 				return fmt.Errorf("use --file to provide update body")
 			}
 
-			data, _, err := apiClient.Put("/api/v1/insights/workflows/"+args[0], body)
+			data, _, err := apiClient.Put("/api/v1/insights/workflows/"+url.PathEscape(args[0]), body)
 			if err != nil {
 				return err
 			}
@@ -363,8 +364,13 @@ func insightsWorkflowsActivateCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "activate <workflow-id>",
 		Short: "Activate an insight workflow",
-		Long:  "Activate using the current workflow estimate and acknowledgement, or provide the full InsightWorkflowActivate request with --file.",
-		Args:  cobra.ExactArgs(1),
+		Long: `Activates a workflow and acknowledges its current cost estimate, which is
+printed before the request is sent. To see the estimate without activating:
+
+  syllable insights workflows get <workflow-id> --output json
+
+Use --file to send the full InsightWorkflowActivate request yourself.`,
+		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var body interface{}
 			if file != "" {
@@ -387,6 +393,7 @@ func insightsWorkflowsActivateCmd() *cobra.Command {
 				if err := json.Unmarshal(wfData, &wf); err != nil {
 					return fmt.Errorf("parsing workflow: %w", err)
 				}
+				printWorkflowEstimate(wf.Estimate)
 				body = map[string]interface{}{
 					"is_acknowledged": true,
 					"estimate":        wf.Estimate,
@@ -405,6 +412,22 @@ func insightsWorkflowsActivateCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&file, "file", "", "Full InsightWorkflowActivate JSON body (use '-' for stdin; skips estimate fetch)")
 	return cmd
+}
+
+// printWorkflowEstimate shows the estimate that activating a workflow
+// acknowledges. It goes to stderr so scripts can still read the response.
+func printWorkflowEstimate(estimate json.RawMessage) {
+	var e struct {
+		DailyCount    json.Number `json:"estimated_daily_count"`
+		DailyCost     json.Number `json:"estimated_daily_cost"`
+		BackfillCount json.Number `json:"backfill_count"`
+		BackfillCost  json.Number `json:"estimated_backfill_cost"`
+	}
+	if json.Unmarshal(estimate, &e) != nil || e.DailyCost == "" {
+		return
+	}
+	fmt.Fprintf(os.Stderr, "Estimated cost: %s a day (about %s calls), plus %s once for %s past calls\n",
+		e.DailyCost, e.DailyCount, e.BackfillCost, e.BackfillCount)
 }
 
 func insightsWorkflowsInactivateCmd() *cobra.Command {
@@ -603,7 +626,7 @@ func insightsFoldersUpdateCmd() *cobra.Command {
 				return fmt.Errorf("use --file to provide update body")
 			}
 
-			data, _, err := apiClient.Put("/api/v1/insights/folders/"+args[0], body)
+			data, _, err := apiClient.Put("/api/v1/insights/folders/"+url.PathEscape(args[0]), body)
 			if err != nil {
 				return err
 			}
@@ -840,7 +863,7 @@ func insightsToolConfigsUpdateCmd() *cobra.Command {
 				return fmt.Errorf("use --file to provide update body")
 			}
 
-			data, _, err := apiClient.Put("/api/v1/insights/tool-configurations/"+args[0], body)
+			data, _, err := apiClient.Put("/api/v1/insights/tool-configurations/"+url.PathEscape(args[0]), body)
 			if err != nil {
 				return err
 			}

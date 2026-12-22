@@ -29,7 +29,7 @@ func dashboardsCmd() *cobra.Command {
   syllable dashboards session-summary --file query.json
 
   # Fetch additional dashboard info
-  syllable dashboards fetch-info --file query.json`,
+  syllable dashboards fetch-info --name session_events`,
 	}
 
 	cmd.AddCommand(dashboardsListCmd())

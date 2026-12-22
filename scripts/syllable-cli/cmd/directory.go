@@ -259,7 +259,7 @@ func directoryUpdateCmd() *cobra.Command {
 				return fmt.Errorf("use --file to provide update body")
 			}
 
-			data, _, err := apiClient.Put("/api/v1/directory_members/"+args[0], body)
+			data, _, err := apiClient.Put("/api/v1/directory_members/"+url.PathEscape(args[0]), body)
 			if err != nil {
 				return err
 			}
@@ -435,7 +435,7 @@ substitutes the current time in UTC.`,
 			}
 			path := fmt.Sprintf(
 				"/api/v1/directory_members/%s/test?timestamp=%s",
-				args[0],
+				url.PathEscape(args[0]),
 				url.QueryEscape(timestamp),
 			)
 			if languageCode != "" {

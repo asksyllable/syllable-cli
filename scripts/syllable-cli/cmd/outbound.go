@@ -265,7 +265,7 @@ func outboundBatchesUpdateCmd() *cobra.Command {
 				return fmt.Errorf("use --file to provide update body")
 			}
 
-			data, _, err := apiClient.Put("/api/v1/outbound/batches/"+args[0], body)
+			data, _, err := apiClient.Put("/api/v1/outbound/batches/"+url.PathEscape(args[0]), body)
 			if err != nil {
 				return err
 			}
@@ -289,7 +289,7 @@ func outboundBatchesDeleteCmd() *cobra.Command {
 			if err := confirmDelete(cmd, args); err != nil {
 				return err
 			}
-			data, _, err := apiClient.DeleteWithForm("/api/v1/outbound/batches/"+args[0], map[string]string{"delete_reason": reason})
+			data, _, err := apiClient.DeleteWithForm("/api/v1/outbound/batches/"+url.PathEscape(args[0]), map[string]string{"delete_reason": reason})
 			if err != nil {
 				return err
 			}
@@ -639,7 +639,7 @@ func outboundCampaignsUpdateCmd() *cobra.Command {
 				return fmt.Errorf("use --file to provide update body")
 			}
 
-			data, _, err := apiClient.Put("/api/v1/outbound/campaigns/"+args[0], body)
+			data, _, err := apiClient.Put("/api/v1/outbound/campaigns/"+url.PathEscape(args[0]), body)
 			if err != nil {
 				return err
 			}

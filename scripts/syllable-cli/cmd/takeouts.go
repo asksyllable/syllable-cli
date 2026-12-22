@@ -20,11 +20,8 @@ func takeoutsCmd() *cobra.Command {
   # Get the status of a takeout
   syllable takeouts get abc-123
 
-  # Download a completed takeout
-  syllable takeouts download abc-123
-
-  # Download a takeout to a specific file
-  syllable takeouts download abc-123 --output takeout.zip`,
+  # Download one of the files that "takeouts get" lists
+  syllable takeouts download abc-123 sessions.zip > sessions.zip`,
 	}
 
 	cmd.AddCommand(takeoutsCreateCmd())
