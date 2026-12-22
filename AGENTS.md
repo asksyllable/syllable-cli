@@ -4,7 +4,7 @@ Machine-readable reference for AI agents using the Syllable CLI. The `syllable` 
 
 Run via: `cd scripts/syllable-cli && go run .` or build with `go build -o syllable .` (no binary is checked in; use releases or local build).
 
-Embedded spec source: `asksyllable/syllable-sdk-typescript` SDK 1.0.68, commit `6c6fc6f906f103b763dcffa65ccc6ea2403883d4` (OpenAPI `info.version` remains 0.0.3).
+Embedded spec source: the main branch of `asksyllable/syllable-sdk-typescript`, synced daily (OpenAPI `info.version` remains 0.0.3).
 
 ---
 

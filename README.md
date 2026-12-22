@@ -4,7 +4,7 @@ A command-line interface for managing the [Syllable AI platform](https://syllabl
 
 For deeper platform reference, see [docs.syllable.ai](https://docs.syllable.ai).
 
-The embedded API spec is synced to [Syllable SDK 1.0.68](https://github.com/asksyllable/syllable-sdk-typescript/tree/6c6fc6f906f103b763dcffa65ccc6ea2403883d4).
+The embedded API spec is synced daily from the main branch of the [Syllable SDK](https://github.com/asksyllable/syllable-sdk-typescript).
 
 ## Contents
 
@@ -286,7 +286,7 @@ When using `--output json`, errors are machine-readable:
 
 ### SDK parameter and request parity
 
-Commands expose the query parameters declared by SDK 1.0.68. Use a command's `--help` for its available options, including sorting, date ranges, API projection, filters, deletion reasons, and response formats. `--fields` selects table columns; `--api-fields` selects fields requested from the API.
+Commands expose every query parameter in the API spec. Use a command's `--help` for its available options, including sorting, date ranges, API projection, filters, deletion reasons, and response formats. `--fields` selects table columns; `--api-fields` selects fields requested from the API.
 
 ```bash
 syllable agents list --order-by updated_at --order-by-direction desc --api-fields id,name
@@ -309,7 +309,7 @@ syllable language-groups sample --file voice.json > sample.bin
 
 Transport options include `--request-timeout 45s` (explicit `0` disables the timeout), `--retries 3`, `--retry-delay`, `--retry-max-delay`, `--retry-exponent`, `--retry-max-elapsed-time`, `--retry-statuses`, and `--retry-connection-errors`. Existing operation-specific timeouts remain when no override is supplied. Retries default to zero; retrying mutating requests also requires `--retry-writes`. `--user-agent`, `--upload-filename`, and `--upload-content-type` expose request and multipart metadata controls.
 
-The [SDK differential suite](tests/sdk-parity/README.md) compares the real pinned SDK and CLI against one local mock server. It covers all 188 allowed operations and 339 query declarations; organization create/delete remain console-only. This contract coverage is separate from live workflow results, experiment routing, and card interaction tests.
+The [SDK differential suite](tests/sdk-parity/README.md) compares the real pinned SDK and CLI against one local mock server. It covers every operation in the pinned SDK except organization create/delete, which remain console-only. This contract coverage is separate from live workflow results, experiment routing, and card interaction tests.
 
 ### Agents
 
