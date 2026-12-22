@@ -50,7 +50,11 @@ function fixture(schema, key = '', seen = new Map()) {
   const next = new Map(seen).set(schema, depth + 1);
   const child = (s, k = key) => fixture(s, k, next);
   switch (d.typeName) {
-    case 'ZodEffects': return child(d.schema);
+    case 'ZodEffects': {
+      const value = child(d.schema);
+      // The SDK turns some strings into dates, and throws if one isn't a date.
+      try { schema.safeParse(value); return value; } catch (_) { return '2030-12-25'; }
+    }
     case 'ZodLazy': return child(d.getter());
     case 'ZodOptional': return child(d.innerType);
     case 'ZodDefault': return child(d.innerType);
@@ -89,7 +93,7 @@ function fixture(schema, key = '', seen = new Map()) {
     }
     case 'ZodTuple': return d.items.map(s => child(s));
     case 'ZodEnum': return d.values[0];
-    case 'ZodNativeEnum': return Object.values(d.values).find(v => typeof v === 'string') || 0;
+    case 'ZodNativeEnum': return Object.values(d.values).find(v => typeof v === 'string') ?? Object.values(d.values)[0];
     case 'ZodLiteral': return d.value;
     case 'ZodBoolean': return false;
     case 'ZodNumber': {
@@ -105,7 +109,6 @@ function fixture(schema, key = '', seen = new Map()) {
     case 'ZodString': {
       if (values[key] !== undefined) return values[key];
       if (key === 'id' || key.endsWith('_id')) return '17';
-      if (key === 'sunset_date') return '2030-12-25';
       const checks = d.checks || [];
       if (checks.some(c => c.kind === 'datetime')) return '2030-12-25T09:30:00.000Z';
       if (checks.some(c => c.kind === 'date')) return '2030-12-25';
@@ -126,6 +129,9 @@ function fixture(schema, key = '', seen = new Map()) {
     default: return undefined;
   }
 }
+
+// Some operations return their stream next to the response headers.
+const streamOf = ({ value }) => value.result ?? value;
 
 function unwrap(schema) {
   for (;;) {
@@ -164,6 +170,13 @@ function cliMap() {
     result[m[1]] = args;
   }
   assert(Object.keys(result).length > 0, 'CLI operation registry is empty');
+  // A generated command takes its path parameters in order, and a body from --file.
+  const generated = JSON.parse(fs.readFileSync(path.join(moduleDir, 'cmd/generated_commands.json'))).commands;
+  for (const { command, path: route, operation_id: id } of generated) {
+    if (result[id] || !specOperations[id]) continue; // replaced by a hand-written command, or gone
+    const ids = [...route.matchAll(/\{(\w+)\}/g)].map(m => values[m[1]] || '17');
+    result[id] = [...command.split(' '), ...ids, ...(specOperations[id].requestBody ? ['--file', '$body'] : [])];
+  }
   return result;
 }
 
@@ -348,7 +361,7 @@ async function main() {
         assert.equal(captured.length, 1, 'SDK must issue exactly one mock request');
         const sdkRequest = captured[0];
         if (entry.response.type === 'stream') {
-          const bytes = Buffer.from(await new Response(sdkResult.value).arrayBuffer());
+          const bytes = Buffer.from(await new Response(streamOf(sdkResult)).arrayBuffer());
           assert.deepEqual(bytes, binaryPayload);
         } else if (entry.response.type === 'json') assert.deepEqual(sdkResult.value, responseSchema.parse(response));
         captured = [];
@@ -442,7 +455,7 @@ async function main() {
         captured = [];
         const sdkDefault = await exchange.func(sdk, minimalTyped);
         assert(sdkDefault.ok, sdkDefault.error?.message);
-        if (entry.response.type === 'stream') await new Response(sdkDefault.value).arrayBuffer();
+        if (entry.response.type === 'stream') await new Response(streamOf(sdkDefault)).arrayBuffer();
         assert.equal(captured.length, 1);
         const sdkRequest = captured[0];
         captured = [];
