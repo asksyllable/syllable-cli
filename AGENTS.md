@@ -157,6 +157,27 @@ If `default_org` is set in `~/.syllable/config.yaml`, it's used when `--org` is 
 
 Auth and base URL are sourced from `~/.syllable/config.yaml`. Use `--org` and `--env` to select the right credentials. Run `syllable status` to see what is configured. For non-interactive use (CI, scripts), the `SYLLABLE_API_KEY` environment variable takes priority over the config file — no `syllable setup` needed.
 
+## Safety Switches
+
+Environment variables that guard against mistakes. Nothing changes unless one is set. If a switch refuses a command, tell the user and let them decide; don't turn it off yourself. `--dry-run` always works, because it sends nothing.
+
+| Variable | What it does |
+|----------|--------------|
+| `SYLLABLE_READONLY=true` | Refuses every command that makes a change, before anything is sent |
+| `SYLLABLE_ALLOW_DELETE=false` | Refuses every delete, even with `--yes`. This includes `outbound batches remove-requests` |
+| `SYLLABLE_WRITE_LOG=/full/path/writes.log` | Adds a line to that file for every change that is sent |
+
+When deletes are off and the user approves one exact delete, put `SYLLABLE_ALLOW_DELETE=true` in front of that command. `syllable status` lists the switches that are set, and `syllable __operations` gives each command's `access`: `read`, `write`, or `delete`.
+
+Read-only mode allows every GET, and these POST commands: `agents send-test-message`, `agents card-click`, `channels twilio numbers-verify-a2p-compliance`, `dashboards list`, `dashboards fetch-info`, `dashboards sessions`, `dashboards session-events`, `dashboards session-summary`, `dashboards session-transfers`, `insights tools-test`, `language-groups sample`, `outbound campaigns excluded-dates`, `sessions recording`, `voice-groups sample`. A test message can still make the agent use its real tools.
+It also allows `outbound batches upload` with `--validate-only`, which only checks the file.
+
+A write log line holds `time`, `org`, `env`, `command`, `resource` (the ID or name the command was given), `created` (a new item's ID), `result`, and `status` (HTTP). It never holds what was sent, and it masks email addresses and phone numbers. A `result` of `unknown` means the change may or may not have gone through, such as after a timeout or a retry, so check. If the file can't be opened, the change isn't sent.
+
+```json
+{"time":"2026-12-22T18:04:05Z","org":"acme","env":"prod","command":"agents update","resource":"42","result":"ok","status":200}
+```
+
 ## Common List Flags
 
 SDK query options are available on each command that declares them. Check `--help`. Common additions include `--order-by`, `--order-by-direction`, `--start-date`, `--end-date`, `--api-fields`, and paired repeated `--search-fields` / `--search-values` (commas are literal). Keep `--fields` for table columns. Explicit empty/zero/false inputs are preserved. SDK query flags also expose operation-specific options such as role deletion `--new-role-id`, outbound result filters, and directory `--response-format` (or existing `--format`).

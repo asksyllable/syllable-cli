@@ -13,6 +13,7 @@ The embedded API spec is synced to [Syllable SDK 1.0.68](https://github.com/asks
 - [Quick Start](#quick-start)
 - [How It Works](#how-it-works)
 - [Global Flags](#global-flags)
+- [Safety Switches](#safety-switches)
 - [Output Formats](#output-formats)
 - [Scripting and Automation](#scripting-and-automation)
 - [Commands](#commands)
@@ -188,6 +189,36 @@ All `list` subcommands also support:
 | `--page N` | `0` | Page number (0-based) |
 | `--limit N` | `25` | Results per page |
 | `--search TEXT` | — | Filter results (see [Search Fields](#search-fields)) |
+
+---
+
+## Safety Switches
+
+These environment variables guard against mistakes, which helps when a script or an AI agent runs the CLI. Nothing changes unless you set one.
+
+| Variable | What it does |
+|----------|--------------|
+| `SYLLABLE_READONLY=true` | Refuses every command that makes a change, before anything is sent |
+| `SYLLABLE_ALLOW_DELETE=false` | Refuses every delete, even with `--yes`. This includes `outbound batches remove-requests` |
+| `SYLLABLE_WRITE_LOG=/full/path/writes.log` | Adds a line to that file for every change that is sent |
+
+- **Previews:** `--dry-run` works with all of them, because it sends nothing.
+- **One delete:** when deletes are off, put `SYLLABLE_ALLOW_DELETE=true` in front of a command to allow just that one.
+- **What's on:** `syllable status` lists the switches that are set.
+- **Limits:** anyone who can run the CLI can change these, so they aren't access control.
+
+Read-only mode allows every lookup, and these commands, which send a request without changing your setup: `agents send-test-message`, `agents card-click`, `channels twilio numbers-verify-a2p-compliance`, `dashboards list`, `dashboards fetch-info`, `dashboards sessions`, `dashboards session-events`, `dashboards session-summary`, `dashboards session-transfers`, `insights tools-test`, `language-groups sample`, `outbound campaigns excluded-dates`, `sessions recording`, `voice-groups sample`. A test message can still make the agent use its real tools, such as booking an appointment. A tool test still runs the tool.
+It also allows `outbound batches upload` with `--validate-only`, which only checks the file.
+
+The write log holds the time, org, environment, command, ID, and result of each change. It never holds what was sent, and it masks email addresses and phone numbers.
+
+```json
+{"time":"2026-12-22T18:04:05Z","org":"acme","env":"prod","command":"agents update","resource":"42","result":"ok","status":200}
+```
+
+- `created` holds the ID of a new item.
+- `result` is `ok`, `failed`, or `unknown`. Unknown means the change may or may not have gone through, for example after a timeout, Ctrl-C, or a retry, so check.
+- If the file can't be opened, the change isn't sent.
 
 ---
 

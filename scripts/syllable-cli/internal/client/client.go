@@ -45,6 +45,10 @@ type Client struct {
 	// it never blocks a real request (spec and prod can legitimately differ). The
 	// validator is injected by the cmd layer so this package stays spec-free (#143).
 	Preflight func(method, path string, body []byte) []string
+	// Guard, when set, decides whether a request may be sent; an error stops it.
+	// It can return a function that hears how the request ended, and whether it
+	// was sent more than once. Dry runs send nothing, so they never reach it.
+	Guard func(method, path string) (finished func(resp *http.Response, err error, retried bool), err error)
 	// RequestPath applies operation-scoped CLI query options before any request
 	// is sent or rendered by --dry-run. It is set on a command-local client copy.
 	RequestPath func(method, path string) (string, error)
