@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -292,12 +293,23 @@ func bindSDKOperation(cmd *cobra.Command, id string, operation sdkOperation) err
 			cmd.Flags().String(name, "", help)
 		}
 	}
+	paged := sdkOperationHasPages(operation) && cmd.Flags().Lookup(allPagesFlag) == nil
+	if paged {
+		cmd.Flags().Bool(allPagesFlag, false, "Read the whole list in small pages, so a big list doesn't time out")
+	}
 	headers, err := bindSDKHeaderFlags(cmd, id, operation)
 	if err != nil {
 		return err
 	}
 	run := cmd.RunE
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		all := false
+		if paged {
+			all, _ = cmd.Flags().GetBool(allPagesFlag)
+		}
+		if all && (cmd.Flags().Changed("page") || cmd.Flags().Changed("limit")) {
+			return errors.New("--all reads the whole list, so it can't be combined with --page or --limit")
+		}
 		overrides, err := sdkQueryOverrides(cmd, parameters)
 		if err != nil {
 			return err
@@ -359,11 +371,59 @@ func bindSDKOperation(cmd *cobra.Command, id string, operation sdkOperation) err
 			}
 			return applySDKQueryOverrides(operation, method, path, overrides)
 		}
+		if all {
+			scoped.AllPages = func(method, path string) (string, bool) {
+				if method != operation.Method {
+					return "", false
+				}
+				u, err := url.Parse(path)
+				if err != nil || !sdkOperationPathMatches(operation.Path, u.EscapedPath()) {
+					return "", false
+				}
+				return listRowID(operation.ID), true
+			}
+			scoped.PagesProgress = showPagesProgress
+		}
 		apiClient = &scoped
 		defer func() { apiClient = previous }()
 		return run(cmd, args)
 	}
 	return nil
+}
+
+// allPagesFlag makes a list command read every page.
+const allPagesFlag = "all"
+
+// sdkOperationHasPages reports whether an operation is a list read in pages.
+func sdkOperationHasPages(operation sdkOperation) bool {
+	return operation.Method == "GET" && sdkOperationHasQuery(operation, "page") && sdkOperationHasQuery(operation, "limit")
+}
+
+// listRowID names the field that identifies a row, so a row that moves to a
+// later page while the list is being read isn't counted twice. Rows without
+// that field are all kept.
+func listRowID(operationID string) string {
+	switch operationID {
+	case "sessions_list":
+		return "session_id"
+	case "conversations_list":
+		return "conversation_id"
+	case "outbound_batch_list":
+		return "batch_id"
+	}
+	return "id"
+}
+
+// showPagesProgress reports progress, because a big list can take minutes.
+func showPagesProgress(read, counted int, done bool) {
+	switch {
+	case done:
+		statusLine("")
+	case counted > 0:
+		statusLine(fmt.Sprintf("Read %d of %d...", read, counted))
+	default:
+		statusLine(fmt.Sprintf("Read %d...", read))
+	}
 }
 
 // target_id on channel-target deletion is already represented by the second

@@ -169,6 +169,7 @@ All list commands support these flags:
 |------|---------|-------------|
 | `--page` | `0` | Page number (0-based) |
 | `--limit` | `25` | Max items to return |
+| `--all` | off | Read the whole list in small pages. Can't be combined with `--page` or `--limit` |
 | `--search` | — | Search filter (field varies by resource — see table below) |
 | `--search-field` | per-resource default below | Override which field `--search` filters on (free-form, passed to the API as `search_fields`) |
 
@@ -220,6 +221,7 @@ syllable <resource> delete <id> --yes            # destructive — see note belo
 | Resource | Verbs |
 |---|---|
 | `prompts` | `history <id>`, `supported-llms [--selected-model MODEL]` |
+| `models` | `usage [--retiring] [--model NAME]`: the prompts and insight tools on each AI model, with their agents and workflows. Use `--retiring` for models that are shutting off, soonest first. Dates differ by provider |
 | `tools` | `history <tool-id>` (v1.7, version history); `get` accepts name **or** numeric ID (v1.7 — IDs resolved via the list endpoint) |
 | `sessions` | `transcript <id>`, `timeline <id>`, `summary <id>`, `latency <id>`, `recording <id>`, `recording-stream --token <token>` |
 | `outbound batches` | `results <id>`, `requests <id> --file …`, `remove-requests <id> --file …` |
@@ -256,7 +258,7 @@ All requests use the header:
 Syllable-API-Key: <api-key>
 ```
 
-Auth is skipped for `help` and `completion` commands. HTTP client timeout is 30 seconds.
+Auth is skipped for `help` and `completion` commands. HTTP client timeout is 30 seconds. Change it with `--request-timeout`, or read a big list with `--all`.
 
 **Headless / CI auth (v1.7+):** the `SYLLABLE_API_KEY` environment variable, when set, **takes priority over** `~/.syllable/config.yaml` — the CLI runs with no `syllable setup` at all (CI pipelines, scheduled routines, scripts). For interactive use keep using `syllable setup`; never echo, log, or hardcode a key when wiring the env var (inject it from a secret store).
 
@@ -304,8 +306,8 @@ syllable --env staging prompts update 950 --file prompt-update.json
 - Use `--dry-run` to preview what API request would be sent before executing
 - Use `--debug` to inspect HTTP request/response details when troubleshooting
 - Create/update commands read a JSON body from `--file path/to/body.json` or `--file -` for stdin
-- List commands default to 25 results per page; use `--limit` and `--page` to paginate
-- **Bulk analysis with JSON list output:** `prompts list -o json` returns full prompt text (`context` field), `agent_count`, `llm_config`, `tools`, and all metadata for every prompt in a single call. This is far more efficient than calling `prompts get` on each prompt individually. The same applies to other resources — `agents list -o json`, `tools list -o json`, etc. all return complete objects. Use `--limit 100` (or higher) to fetch all resources in one request for audits, bulk analysis, or scripting.
+- List commands default to 25 results per page. Use `--all` to read the whole list, or `--limit` and `--page` for one page
+- **Bulk analysis with JSON list output:** `prompts list -o json` returns full prompt text (`context` field), `agent_count`, `llm_config`, `tools`, and all metadata for every prompt in a single call. This is far more efficient than calling `prompts get` on each prompt individually. The same applies to other resources — `agents list -o json`, `tools list -o json`, etc. all return complete objects. Use `--all` to fetch every resource for audits, bulk analysis, or scripting. It reads in small pages, because one request with a high `--limit` can take longer than the 30-second timeout in a big org.
 - Source and releases: https://github.com/asksyllable/syllable-cli
 
 ## References

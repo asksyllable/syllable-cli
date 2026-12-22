@@ -187,7 +187,10 @@ All `list` subcommands also support:
 |------|---------|-------------|
 | `--page N` | `0` | Page number (0-based) |
 | `--limit N` | `25` | Results per page |
+| `--all` | off | Read the whole list in small pages. Can't be combined with `--page` or `--limit` |
 | `--search TEXT` | — | Filter results (see [Search Fields](#search-fields)) |
+
+Use `--all` when you need every item, such as for an audit or a bulk change. One request with a high `--limit` can take longer than the 30-second timeout in a big org.
 
 ---
 
@@ -408,6 +411,15 @@ syllable prompts update <id> --file prompt.json
 syllable prompts delete <id>
 syllable prompts history <id>
 syllable prompts supported-llms [--selected-model MODEL]
+```
+
+### Models
+
+See which prompts and insight tools run on each AI model, with the agents and workflows that use them. Shutoff dates come from the platform's model catalog. The same model can have different dates at different providers.
+
+```bash
+syllable models usage --retiring            # what needs moving, soonest first
+syllable models usage --model gpt-4.1       # one model; also openai/gpt-4.1 or "gpt-4*"
 ```
 
 ### Tools
