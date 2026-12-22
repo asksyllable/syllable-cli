@@ -190,6 +190,8 @@ Environment variables that guard against mistakes. Nothing changes unless one is
 
 When deletes are off and the user approves one exact delete, put `SYLLABLE_ALLOW_DELETE=true` in front of that command. `syllable status` lists the switches that are set, and `syllable __operations` gives each command's `access`: `read`, `write`, or `delete`.
 
+The switches need CLI 2.11.0 or newer. An older CLI ignores them without a warning, so if `syllable status` doesn't list a switch that is set, nothing is protected.
+
 Read-only mode allows every GET, and these POST commands: `agents send-test-message`, `agents card-click`, `channels twilio numbers-verify-a2p-compliance`, `dashboards list`, `dashboards fetch-info`, `dashboards sessions`, `dashboards session-events`, `dashboards session-summary`, `dashboards session-transfers`, `language-groups sample`, `outbound campaigns excluded-dates`, `sessions recording`, `voice-groups sample`. A test message can still make the agent use its real tools.
 It also allows `outbound batches upload` with `--validate-only`, which only checks the file.
 
@@ -215,6 +217,12 @@ All list commands support:
 | `--search` | — | Search filter (field varies by resource) |
 
 Use `--all` when you need every item, such as for an audit or a bulk change. One request with a high `--limit` can take longer than the 30-second timeout in a big org.
+
+Each agent in a list comes with its whole prompt and the definition of every tool, so a big list is slow to download. If you don't need those, ask only for the fields you do need. In one org, 200 agents took 2 seconds that way instead of 15:
+
+```bash
+syllable agents list --all --api-fields id,name,prompt_id -o json
+```
 
 **Search fields by resource:**
 

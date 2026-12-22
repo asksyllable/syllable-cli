@@ -119,7 +119,7 @@ syllable channels targets update <channel_id> <target_id> --file target.json
 syllable channels targets delete <channel_id> <target_id>
 
 # Available Targets (all orgs)
-syllable channels available-targets
+syllable channels available-targets [--target-mode sms]   # targets not assigned yet; with --target-mode, only assignments in that mode count
 
 # Twilio Integration
 syllable channels twilio get <channel-id>
