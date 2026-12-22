@@ -54,6 +54,12 @@ type Client struct {
 	// ones the spec declares as header parameters. It can't override a header
 	// the client sets itself (see ReservedHeader).
 	RequestHeaders func(method, path string) map[string]string
+	// AllPages reports whether a request should read every page of its list, and
+	// which field identifies a row in it. Set on a command-local client copy.
+	AllPages func(method, path string) (idField string, ok bool)
+	// PagesProgress, when set, hears how many rows have been read and how many
+	// the API counted, then done once when reading stops.
+	PagesProgress func(read, counted int, done bool)
 	// DeleteReasonRequired limits the legacy default delete reason to operations
 	// that declare it. Nil preserves compatibility for direct client callers.
 	DeleteReasonRequired func(path string) bool
@@ -162,6 +168,16 @@ func (c *Client) Do(method, path string, body interface{}) ([]byte, int, error) 
 	if err != nil {
 		return nil, 0, err
 	}
+	if c.AllPages != nil {
+		if idField, ok := c.AllPages(method, path); ok {
+			return c.readAllPages(method, path, idField, body)
+		}
+	}
+	return c.do(method, path, body)
+}
+
+// do sends one request to a path that already carries its query options.
+func (c *Client) do(method, path string, body interface{}) ([]byte, int, error) {
 	var bodyBytes []byte
 	if body != nil {
 		var err error

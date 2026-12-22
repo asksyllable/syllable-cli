@@ -169,7 +169,10 @@ All list commands support:
 |------|---------|-------------|
 | `--page` | `0` | Page number (0-based) |
 | `--limit` | `25` | Max items to return |
+| `--all` | off | Read the whole list in small pages. Can't be combined with `--page` or `--limit` |
 | `--search` | — | Search filter (field varies by resource) |
+
+Use `--all` when you need every item, such as for an audit or a bulk change. One request with a high `--limit` can take longer than the 30-second timeout in a big org.
 
 **Search fields by resource:**
 
@@ -343,6 +346,15 @@ syllable prompts history <prompt-id>
 syllable prompts supported-llms [--selected-model MODEL]
 ```
 **Table columns:** ID, NAME, TYPE, VERSION, AGENTS, LAST_UPDATED
+
+### Models
+Which prompts and insight tools run on each AI model, with the agents on each prompt and the workflows on each insight tool. Shutoff dates come from the platform's model catalog and can differ by provider, so check the provider as well as the model.
+```bash
+syllable models usage --retiring              # everything on a model that is shutting off, soonest first
+syllable models usage --model gpt-4.1         # one model at every provider; also openai/gpt-4.1 or "gpt-4*"
+syllable models usage -o json                 # every model, one item per prompt or insight tool
+```
+**Table columns:** MODEL, SHUTS_OFF, TYPE, ID, NAME, USED_BY (one row per agent or workflow)
 
 ### Tools
 APIs agents call during sessions. Requires a Service for auth. Three types: agent tools (called during user sessions), step tools (structured multi-step workflows), system tools (pre-built: `hangup`, `transfer`, `web_search`, `summary-tool`). Dynamic variables use `{{ vars.field }}` syntax.
@@ -706,7 +718,7 @@ Schema names are case-insensitive.
 
 ## Auth
 
-All requests use the header `Syllable-API-Key: <api-key>`. Auth is skipped for `help`, `completion`, and `version` commands. HTTP client timeout is 30 seconds.
+All requests use the header `Syllable-API-Key: <api-key>`. Auth is skipped for `help`, `completion`, and `version` commands. HTTP client timeout is 30 seconds. Change it with `--request-timeout`, or read a big list with `--all`.
 
 ## Dual Input Pattern
 

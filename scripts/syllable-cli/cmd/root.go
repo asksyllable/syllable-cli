@@ -155,6 +155,9 @@ func hintForError(cmd *cobra.Command, err error) string {
 
 	var apiErr *client.APIError
 	if !errors.As(err, &apiErr) {
+		if client.IsTimeout(err) {
+			return hintTimeout(cmd)
+		}
 		return ""
 	}
 
@@ -181,6 +184,23 @@ func hintForError(cmd *cobra.Command, err error) string {
 		return "Server error. This may be temporary — try again shortly."
 	}
 	return ""
+}
+
+// hintTimeout says what to do when the API didn't answer in time. A change that
+// timed out may still have been saved, so it warns against sending it again.
+func hintTimeout(cmd *cobra.Command) string {
+	const moreTime = "allow more time with --request-timeout 2m"
+	if cmd == nil {
+		return "The API took too long to answer. To wait longer, " + moreTime + "."
+	}
+	operations, _ := loadSDKOperations()
+	if op, ok := operations[cmd.Annotations["syllable.sdk.operation"]]; ok && op.Method != "GET" {
+		return "The API took too long to answer, so this may or may not have gone through. Check before running it again. To wait longer, " + moreTime + "."
+	}
+	if all := cmd.Flags().Lookup(allPagesFlag); all != nil && !all.Changed {
+		return "The API took too long to answer. Read the list in small pages with --all, or " + moreTime + "."
+	}
+	return "The API took too long to answer. To wait longer, " + moreTime + "."
 }
 
 // hint404 builds a 404 hint aware of which command failed. A 404 from `list`
@@ -354,6 +374,7 @@ func addHandWrittenCommands(root *cobra.Command) {
 	root.AddCommand(channelsCmd())
 	root.AddCommand(conversationsCmd())
 	root.AddCommand(promptsCmd())
+	root.AddCommand(modelsCmd())
 	root.AddCommand(toolsCmd())
 	root.AddCommand(sessionsCmd())
 	root.AddCommand(outboundCmd())
@@ -745,6 +766,24 @@ func describeTarget(org string, keyFromEnv bool, env string, envFlag, envVar boo
 // used to decide whether an interactive confirmation prompt is possible.
 func isStdinTTY() bool {
 	fi, err := os.Stdin.Stat()
+	if err != nil {
+		return false
+	}
+	return fi.Mode()&os.ModeCharDevice != 0
+}
+
+// statusLine shows what a slow command is doing, on one line that updates in
+// place. An empty text clears it, which a command does before it prints its
+// output. It stays silent in scripts and with --debug.
+func statusLine(text string) {
+	if isStderrTTY() && !debugMode {
+		fmt.Fprint(os.Stderr, "\r\033[K"+text)
+	}
+}
+
+// isStderrTTY reports whether stderr is a terminal, where a progress line helps.
+func isStderrTTY() bool {
+	fi, err := os.Stderr.Stat()
 	if err != nil {
 		return false
 	}
