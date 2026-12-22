@@ -109,7 +109,11 @@ environments:
     base_url: https://staging.syllable.cloud
 ```
 
+An org's `api_key` covers every environment that has no key of its own under `envs`.
+
 Built-in environment alias (no config needed): `prod`. Other environments come from `syllable setup`.
+
+If the file has a mistake that makes it unreadable, `syllable setup` stops, names the line, and leaves the file unchanged. Fix that line and run it again.
 
 ---
 

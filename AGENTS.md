@@ -106,6 +106,8 @@ syllable status
 ```
 Exits 0 if at least one org is configured, exits 1 if not. Never cat the config file directly.
 
+**If setup says it couldn't read the config file,** it stopped without changing anything. Tell the user which line the error names and ask them to fix it. Don't open the file yourself: it holds API keys.
+
 ## Quick Start
 
 Run the CLI from source — no binary is checked in:

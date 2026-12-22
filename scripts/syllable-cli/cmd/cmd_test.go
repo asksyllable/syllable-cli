@@ -3260,7 +3260,7 @@ func TestSetupMergeKeysRefusesUnresolvedPlaceholder(t *testing.T) {
 
 	// Unchanged org: the placeholder resolves to the stored key.
 	in := &setupConfig{Orgs: map[string]setupOrg{
-		"acme": {APIKey: setupKeyPlaceholder, Envs: map[string]setupOrgEnv{}},
+		"acme": {APIKey: setupKeyPlaceholder, Envs: map[string]setupOrgEnv{}, From: "acme"},
 	}}
 	merged, err := setupMergeKeys(in, stored)
 	if err != nil {
@@ -3270,13 +3270,15 @@ func TestSetupMergeKeysRefusesUnresolvedPlaceholder(t *testing.T) {
 		t.Errorf("placeholder not resolved: %q", merged.Orgs["acme"].APIKey)
 	}
 
-	// Renamed org: a placeholder under a name with no stored key must be refused,
-	// not written as an empty key (#130).
-	renamed := &setupConfig{Orgs: map[string]setupOrg{
-		"acme-renamed": {APIKey: setupKeyPlaceholder, Envs: map[string]setupOrgEnv{}},
-	}}
-	if _, err := setupMergeKeys(renamed, stored); err == nil {
-		t.Error("expected a refusal when a renamed org's key can't be resolved")
+	// A placeholder with no stored key behind it must be refused, not written as
+	// an empty key (#130).
+	for _, from := range []string{"", "globex"} {
+		unknown := &setupConfig{Orgs: map[string]setupOrg{
+			"initech": {APIKey: setupKeyPlaceholder, Envs: map[string]setupOrgEnv{}, From: from},
+		}}
+		if _, err := setupMergeKeys(unknown, stored); err == nil {
+			t.Errorf("from %q: expected a refusal when the key can't be resolved", from)
+		}
 	}
 }
 

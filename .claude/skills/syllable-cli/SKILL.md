@@ -85,6 +85,8 @@ test -f ~/.syllable/config.yaml && echo "configured" || echo "not configured"
 
 **IMPORTANT — Never read or display config files.** The config at `~/.syllable/config.yaml` contains API keys. Never `cat`, `read`, `head`, or otherwise output its contents. Use `syllable setup` for any config changes and the `test -f` check above to verify it exists.
 
+If setup says it couldn't read the config file, it stopped without changing anything. Tell the user which line the error names and ask them to fix it. Don't open the file yourself.
+
 ## Org & Environment Confirmation
 
 **Before executing any command that reads or modifies platform resources, always confirm the target org and environment with the user.** Run `syllable status` first to see all configured orgs and environments:
