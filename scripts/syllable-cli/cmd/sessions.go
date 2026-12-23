@@ -273,8 +273,9 @@ func sessionsTranscriptCmd() *cobra.Command {
 			}
 
 			var result struct {
-				SessionID     string `json:"session_id"`
-				Transcription []struct {
+				SessionID          string `json:"session_id"`
+				TranscriptComplete bool   `json:"transcript_complete"`
+				Transcription      []struct {
 					Source    string `json:"source"`
 					Text      string `json:"text"`
 					Timestamp string `json:"timestamp"`
@@ -285,7 +286,11 @@ func sessionsTranscriptCmd() *cobra.Command {
 				return nil
 			}
 
-			fmt.Printf("Session: %s\n\n", result.SessionID)
+			completeness := "Unconfirmed"
+			if result.TranscriptComplete {
+				completeness = "Complete"
+			}
+			fmt.Printf("Session: %s\nTranscript completeness: %s\n\n", result.SessionID, completeness)
 			headers := []string{"TIME", "SOURCE", "TEXT"}
 			rows := make([][]string, len(result.Transcription))
 			for i, t := range result.Transcription {

@@ -802,25 +802,45 @@ func TestSessionsList(t *testing.T) {
 }
 
 func TestSessionsTranscript(t *testing.T) {
-	server := setupTestServer(t, func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode(map[string]interface{}{
-			"session_id": "sess-1",
-			"transcription": []map[string]interface{}{
-				{"role": "agent", "content": "Hello, how can I help?", "time": "00:00:01"},
-				{"role": "user", "content": "I need to schedule an appointment", "time": "00:00:05"},
-			},
+	oldOutput := viper.GetString("output")
+	t.Cleanup(func() { viper.Set("output", oldOutput) })
+	const turn = `{"source":"agent","text":"Hello, how can I help?","timestamp":"2026-01-01T09:30:01Z"}`
+	for _, tc := range []struct {
+		name, field, want string
+	}{
+		{"complete", `,"transcript_complete":true`, "Complete"},
+		{"unconfirmed", `,"transcript_complete":false`, "Unconfirmed"},
+		{"missing", "", "Unconfirmed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := `{"session_id":"sess-1","transcription":[` + turn + `],"actions":[]` + tc.field + `}`
+			server := setupTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != http.MethodGet || r.URL.RequestURI() != "/api/v1/sessions/transcript/sess-1" {
+					t.Errorf("unexpected request: %s %s", r.Method, r.URL.RequestURI())
+				}
+				io.WriteString(w, body)
+			})
+			defer server.Close()
+
+			viper.Set("output", "table")
+			out := executeBodyCommand(t, sessionsTranscriptCmd(), "sess-1")
+			if !strings.HasPrefix(out, "Session: sess-1\nTranscript completeness: "+tc.want+"\n\n") {
+				t.Errorf("expected completeness %q after session ID, got:\n%s", tc.want, out)
+			}
+			if !strings.Contains(out, "Hello, how can I help?") {
+				t.Errorf("missing transcript text: %s", out)
+			}
+
+			viper.Set("output", "json")
+			out = executeBodyCommand(t, sessionsTranscriptCmd(), "sess-1")
+			var compact bytes.Buffer
+			if err := json.Compact(&compact, []byte(out)); err != nil {
+				t.Fatal(err)
+			}
+			if compact.String() != body {
+				t.Errorf("JSON output = %s, want %s", compact.String(), body)
+			}
 		})
-	})
-	defer server.Close()
-
-	cmd := sessionsTranscriptCmd()
-	cmd.SetArgs([]string{"sess-1"})
-	out := captureStdout(func() {
-		cmd.Execute()
-	})
-
-	if !strings.Contains(out, "Hello, how can I help?") {
-		t.Errorf("output should contain transcript content, got: %s", out)
 	}
 }
 
