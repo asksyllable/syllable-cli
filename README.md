@@ -438,7 +438,9 @@ syllable sessions latency <id>
 syllable sessions recording <id>
 ```
 
-`sessions transcript` shows **Complete** when the API confirms that all expected messages and tool calls have arrived. **Unconfirmed** means records may still be arriving or the session lacks the counts needed to verify completeness. In JSON output, check for `"transcript_complete": true`.
+`sessions transcript` shows **Complete** when the API confirms that all expected messages and tool calls have arrived. **Unconfirmed** means records may still be arriving or the session lacks the counts needed to verify completeness.
+
+If you poll for `"transcript_complete": true` in JSON output, use exponential backoff and set a time limit. Web chat, SMS, email, and older sessions can stay **Unconfirmed** indefinitely.
 
 ### Outbound
 
