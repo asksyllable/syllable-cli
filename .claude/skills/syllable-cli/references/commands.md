@@ -213,7 +213,7 @@ syllable sessions list --search-field channel_manager_sid --search "CA…" -o js
 
 **Get fields:** Session ID, Conversation ID, Timestamp, Agent, Agent Type, Timezone, Prompt, Duration, Source, Target, Is Test
 
-**Transcript table columns:** TIME, ROLE, CONTENT (content truncated to 80 chars)
+The **transcript table** shows TIME, SOURCE, and TEXT (up to 80 characters). Above the table, **Complete** means the API confirmed all expected messages and tool calls arrived. Otherwise the status is **Unconfirmed**. Use [JSON output](sessions-and-debugging.md#transcript-structure) for full text, tool calls, and the completeness flag.
 
 **Summary fields:** Rating, Summary
 

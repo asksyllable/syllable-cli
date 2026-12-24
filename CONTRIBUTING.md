@@ -29,14 +29,18 @@ CI ([test.yml](.github/workflows/test.yml)) runs Go vet, race-enabled unit tests
 
 ## Test conventions
 
-**Stubbed HTTP for unit tests.** The CI suite never hits a live API. See `setupTestServer` ([cmd/cmd_test.go:20](scripts/syllable-cli/cmd/cmd_test.go#L20)) for the canonical command-test pattern: it wires `apiClient` to an `httptest.Server` so you assert method, path, and body inside the handler. New commands should add a test mirroring `TestOutboundBatchesDelete` / `TestOutboundBatchesResults`.
-
-A few special-case patterns to mirror, not reinvent:
+**Keep unit tests offline.** [`setupTestServer`](scripts/syllable-cli/cmd/cmd_test.go#L22) points `apiClient` at a local `httptest.Server`. Assert the method, path, and body in the handler. See `TestOutboundBatchesDelete` and `TestOutboundBatchesResults` for examples.
 
 - **Stdin (`--file -`)** — save/restore `os.Stdin` around an `os.Pipe`. See `TestDirectoryUploadStdin`.
 - **Endpoint path contracts** — when slash placement matters (the API drops the `Syllable-API-Key` header on a 307 redirect), add an assertion to `internal/spec/spec_test.go`. See `TestBulkOperationPathsMatch`.
 
-For everything else, `--dry-run` prints the request that would be sent without executing it — the safe smoke test when you don't want live calls.
+**Test both output modes.** `setupTestServer` sets the output to JSON. A test that only searches stdout for fixture text can pass even when the default table is blank. Follow [`TestSessionsTranscript`](scripts/syllable-cli/cmd/cmd_test.go#L804) for commands that render a table and pass through JSON.
+
+1. Build the fixture from the embedded response schema. Cover omitted fields and explicit values such as `false`, zero, or `null` where the schema allows them.
+2. Save the previous output setting before calling `setupTestServer` and restore it with `t.Cleanup`. After setup, call `viper.Set("output", "table")` and assert the displayed labels and row values.
+3. Call `viper.Set("output", "json")`, run a fresh command with the same fixture, and compare the full response with the fixture. Use `json.Compact` to ignore formatting whitespace.
+
+Use `--dry-run` to inspect the outgoing request. Use a mock response to check how the command displays results.
 
 ### Live integration tests
 
@@ -137,6 +141,16 @@ npm test --prefix tests/sdk-parity
 ```
 
 Further opt-in integration coverage in `integration/body_parity_test.go` uses `SYLLABLE_TEST_AGENT_ID` for full-file test messages, `SYLLABLE_TEST_WORKFLOW_ACTIVATION_ID` for an inactive workflow with no backfill, and `SYLLABLE_VOICE_SAMPLE_BODY_FILE` for both sample endpoints. These fixture-dependent tests have not been run against production in this catch-up. Use isolated test resources and inspect individual skips before declaring live readiness.
+
+## Documenting command changes
+
+When a command's behavior changes, check its help and update the affected examples.
+
+- Check the branch build's flags and examples with `--help`. For example, run `go run . sessions transcript --help` from `scripts/syllable-cli`.
+- Compare the [README](README.md) and [agent reference](AGENTS.md) with the command's actual output.
+- Check the [usage skill's command reference](.claude/skills/syllable-cli/references/commands.md) and the relevant [topic guide](.claude/skills/syllable-cli/references/). Include a valid JSON example when explaining a response field.
+
+After a spec change, run `go generate ./cmd` from `scripts/syllable-cli` to refresh the marked blocks in `AGENTS.md` and `commands.md`. Edit only the surrounding guidance by hand.
 
 ## Branch and release workflow
 

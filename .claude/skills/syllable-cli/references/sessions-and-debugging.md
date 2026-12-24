@@ -61,15 +61,22 @@ syllable sessions list --start-date 2025-04-01T00:00:00Z -o json
 
 ## Transcript Structure
 
-`sessions transcript <session_id> -o json` returns:
+Use `syllable sessions transcript <session_id> -o json` for full messages and tool calls. A response can include a message while other records are still arriving.
 
 ```json
 {
-  "session_id": "abc123",
-  "transcription": [ ... ],
-  "actions": [ ... ]
+  "session_id": "123",
+  "transcript_complete": false,
+  "transcription": [
+    {"timestamp": "2026-01-01T09:30:01Z", "source": "agent", "text": "How can I help?"}
+  ],
+  "actions": []
 }
 ```
+
+The table shows **Complete** only when `transcript_complete` is true. This covers both messages and tool calls. A false or missing flag means **Unconfirmed**. Records may still be arriving, or the API may lack the expected counts.
+
+If you need the whole record, retry with exponential backoff, set a time limit, and keep the last response. Web chat, SMS, email, and older sessions can stay **Unconfirmed** indefinitely.
 
 ### Transcription Messages (`SessionText`)
 
