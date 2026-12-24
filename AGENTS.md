@@ -8,6 +8,23 @@ Embedded spec source: `asksyllable/syllable-sdk-typescript` SDK 1.0.68, commit `
 
 ---
 
+## Contributor quick start
+
+Run these from the repository root to inspect and test the current checkout without platform credentials. The example uses the transcript endpoint's OpenAPI `operationId`.
+
+```bash
+cd scripts/syllable-cli
+go run . __operations | jq '.session_transcript_get_by_id'
+go run . schema get SessionTranscriptionResponse
+go test ./cmd -run '^TestSessionsTranscript$' -count=1 -v
+go test -race ./...
+go vet ./...
+```
+
+`__operations` maps operation IDs to commands, methods, and paths. Entries with `"generated": true` come from the spec. Handwritten commands are mapped in [sdkOperationCommands](scripts/syllable-cli/cmd/sdk_operations.go). If an ID is missing, check `consoleOnlyOperations` in the same file before adding a command.
+
+For output changes, [test both table and JSON](CONTRIBUTING.md#test-conventions) and [check the command documentation](CONTRIBUTING.md#documenting-command-changes).
+
 ## Resource Overview
 
 Quick reference for every resource: what it is, key fields, and hard constraints.
@@ -371,6 +388,8 @@ syllable sessions recording <session-id>
 syllable sessions recording-stream --token <token>
 ```
 **List columns:** SESSION_ID, TIMESTAMP, AGENT, DURATION, SOURCE, TARGET, IS_TEST
+
+`sessions transcript` shows **Complete** only when `transcript_complete` is true. A false or missing value means **Unconfirmed**. See [the transcript guide](.claude/skills/syllable-cli/references/sessions-and-debugging.md#transcript-structure) for polling limits.
 
 **`--include-test`:** test sessions are hidden from `sessions list` by default; this flag adds them back. It keys off the **session-level** `is_test` flag, not off channel targets — conversation tests from `agents send-test-message` are returned even in an org with no channel targets.
 
