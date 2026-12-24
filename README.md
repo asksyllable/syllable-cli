@@ -438,6 +438,10 @@ syllable sessions latency <id>
 syllable sessions recording <id>
 ```
 
+`sessions transcript` shows **Complete** when the API confirms that all expected messages and tool calls have arrived. **Unconfirmed** means records may still be arriving or the session lacks the counts needed to verify completeness.
+
+If you poll for `"transcript_complete": true` in JSON output, use exponential backoff and set a time limit. Web chat, SMS, email, and older sessions can stay **Unconfirmed** indefinitely.
+
 ### Outbound
 
 Outbound campaigns are planned calling efforts — they define the agent making calls, the caller ID shown to recipients, the call rate per hour, and operating hours. Batches are CSV contact lists attached to a campaign; the CSV must include `reference_id` (unique identifier) and `target` (E.164 phone number, e.g., `+14155551234`). Additional CSV columns are passed as variables to the agent prompt. A campaign can have multiple batches.
