@@ -125,6 +125,7 @@ default_env: prod
 output: json
 orgs:
   acme:
+    aliases: [ac, acme-health]
     api_key: FAKE-shared-key
     note: FAKE-org-note
     envs:
@@ -404,6 +405,7 @@ func TestSetupReadsSettingsInCapitals(t *testing.T) {
 Default_Org: acme
 Orgs:
   acme:
+    Aliases: [ac]
     API_KEY: FAKE-shared-key
     Envs:
       staging: {Api_Key: FAKE-staging-key}
@@ -417,7 +419,7 @@ otherTool: {someSetting: FAKE-setting}
 	}
 	payload := setupPagePayload(t, session)
 	acme := payload.Orgs["acme"]
-	if payload.DefaultOrg != "acme" || acme.APIKey != setupKeyPlaceholder || acme.Envs["staging"].APIKey != setupKeyPlaceholder {
+	if payload.DefaultOrg != "acme" || len(acme.Aliases) != 1 || acme.APIKey != setupKeyPlaceholder || acme.Envs["staging"].APIKey != setupKeyPlaceholder {
 		t.Errorf("the page doesn't show what the CLI uses: %+v", payload)
 	}
 	acme.APIKey = "FAKE-new-key"
@@ -428,6 +430,7 @@ otherTool: {someSetting: FAKE-setting}
 	want := map[string]interface{}{
 		"default_org": "acme",
 		"orgs": map[string]interface{}{"acme": map[string]interface{}{
+			"aliases": []interface{}{"ac"},
 			"api_key": "FAKE-new-key",
 			"envs":    map[string]interface{}{"staging": map[string]interface{}{"api_key": "FAKE-staging-key"}},
 		}},
@@ -440,17 +443,38 @@ otherTool: {someSetting: FAKE-setting}
 }
 
 // The page builds what it saves, so it has to include everything the server
-// needs: an org's shared key, what each entry was called, and which save the
-// page was loaded from.
+// needs: an org's shared key and other names, what each entry was called, and
+// which save the page was loaded from.
 func TestSetupPageSendsWhatItWasGiven(t *testing.T) {
 	for _, want := range []string{
-		"{from: org.from || '', api_key: org.api_key || '', envs: org.envs || {}}",
+		"{from: org.from || '', aliases: org.aliases || [], api_key: org.api_key || '', envs: org.envs || {}}",
 		"version: state.version,",
 		"if (k !== 'prod' && (env.base_url || env.from)) envsClean[k] = env;",
 		"saving = document.body.inert = on;", // or it would lose what's typed during a save
 	} {
 		if !strings.Contains(setupHTMLPage, want) {
 			t.Errorf("the page no longer has %q", want)
+		}
+	}
+}
+
+func TestSetupTidyNames(t *testing.T) {
+	cfg := &setupConfig{DefaultOrg: "Acme", Orgs: map[string]setupOrg{
+		"Acme":   {Aliases: []string{" AH ", "", "ah", "acme", "Acme Health"}},
+		"globex": {Aliases: []string{""}},
+	}}
+	if err := setupTidyNames(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"ah", "acme health"}; cfg.DefaultOrg != "acme" || !reflect.DeepEqual(cfg.Orgs["acme"].Aliases, want) || cfg.Orgs["globex"].Aliases != nil {
+		t.Errorf("got default %q, orgs %+v", cfg.DefaultOrg, cfg.Orgs)
+	}
+	for name, orgs := range map[string]map[string]setupOrg{
+		"another org's name":       {"acme": {Aliases: []string{"Globex"}}, "globex": {}},
+		"another org's other name": {"acme": {Aliases: []string{"x"}}, "globex": {Aliases: []string{"X"}}},
+	} {
+		if err := setupTidyNames(&setupConfig{Orgs: orgs}); err == nil || !strings.Contains(err.Error(), "already uses it") {
+			t.Errorf("%s: --org couldn't tell the orgs apart, got %v", name, err)
 		}
 	}
 }

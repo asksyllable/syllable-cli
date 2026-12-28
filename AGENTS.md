@@ -161,11 +161,13 @@ syllable --org globex sessions list
 
 If `default_org` is set in `~/.syllable/config.yaml`, it's used when `--org` is omitted.
 
+An org can have other names, set in `syllable setup`. `--org` accepts any of them, ignoring capitals, and `syllable status` lists them as "also called".
+
 ## Global Flags
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--org` | `default_org` in config | Org name — selects the API key from config |
+| `--org` | `default_org` in config | Org name, or one of its other names. Selects the API key from config |
 | `--env` | `SYLLABLE_ENV`, then `default_env` in config (or `prod`) | Named environment — selects base URL from config |
 | `--output` / `-o` | `table` | Output format: `table` or `json` |
 | `--fields` | — | Comma-separated columns to show in table output (e.g. `id,name,type`) |

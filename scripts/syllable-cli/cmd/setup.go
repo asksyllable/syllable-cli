@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -52,12 +53,14 @@ type setupEnv struct {
 	From    string                 `yaml:"-"                  json:"from"`
 }
 
-// APIKey is the key for every environment that has none of its own in Envs.
+// Aliases are other names --org accepts. APIKey is the key for every
+// environment that has none of its own in Envs.
 type setupOrg struct {
-	APIKey string                 `yaml:"api_key,omitempty" json:"api_key"`
-	Envs   map[string]setupOrgEnv `yaml:"envs,omitempty"    json:"envs"`
-	Extra  map[string]interface{} `yaml:",inline"           json:"-"`
-	From   string                 `yaml:"-"                 json:"from"`
+	Aliases []string               `yaml:"aliases,omitempty" json:"aliases"`
+	APIKey  string                 `yaml:"api_key,omitempty" json:"api_key"`
+	Envs    map[string]setupOrgEnv `yaml:"envs,omitempty"    json:"envs"`
+	Extra   map[string]interface{} `yaml:",inline"           json:"-"`
+	From    string                 `yaml:"-"                 json:"from"`
 }
 
 type setupOrgEnv struct {
@@ -335,7 +338,7 @@ func setupParseConfig(data []byte) (*setupConfig, error) {
 	return cfg, nil
 }
 
-var setupSettings = []string{"default_org", "default_env", "email", "environments", "base_url", "orgs", "envs", "api_key"}
+var setupSettings = []string{"default_org", "default_env", "email", "environments", "base_url", "orgs", "aliases", "envs", "api_key"}
 
 // setupLowerSettings lowercases the names of the settings the page shows. The
 // rest of the CLI ignores capitals in them, so without this the page would show
@@ -419,9 +422,10 @@ func setupMaskKeys(cfg *setupConfig) *setupConfig {
 	}
 	for name, org := range cfg.Orgs {
 		masked := setupOrg{
-			APIKey: setupMaskKey(org.APIKey),
-			Envs:   map[string]setupOrgEnv{},
-			From:   name,
+			Aliases: org.Aliases,
+			APIKey:  setupMaskKey(org.APIKey),
+			Envs:    map[string]setupOrgEnv{},
+			From:    name,
 		}
 		for env, e := range org.Envs {
 			masked.Envs[env] = setupOrgEnv{APIKey: setupMaskKey(e.APIKey), From: env}
@@ -489,16 +493,36 @@ func setupMergeKeys(incoming *setupConfig, stored *setupConfig) (*setupConfig, e
 	return incoming, nil
 }
 
-// setupTidyNames lowercases org names, because --org ignores capitals. It
-// refuses two names that would become one, since one org would replace the other.
+// setupTidyNames lowercases org names, because --org ignores capitals, and
+// cleans up their other names. It refuses a name that could mean two orgs: one
+// would replace the other, or --org couldn't tell which to use.
 func setupTidyNames(cfg *setupConfig) error {
 	cfg.DefaultOrg = strings.ToLower(cfg.DefaultOrg)
 	orgs := make(map[string]setupOrg, len(cfg.Orgs))
+	usedBy := map[string]string{}
 	for name, org := range cfg.Orgs {
 		name = strings.ToLower(strings.TrimSpace(name))
 		if _, taken := orgs[name]; taken {
 			return fmt.Errorf("two orgs are named %q (capital letters don't count). Rename one of them", name)
 		}
+		orgs[name], usedBy[name] = org, name
+	}
+	for _, name := range slices.Sorted(maps.Keys(orgs)) {
+		org := orgs[name]
+		var aliases []string
+		for _, alias := range org.Aliases {
+			alias = strings.ToLower(strings.TrimSpace(alias))
+			other, used := usedBy[alias]
+			if alias == "" || other == name {
+				continue // blank, listed twice, or the org's own name
+			}
+			if used {
+				return fmt.Errorf("%q can't be another name for org %q, because org %q already uses it", alias, name, other)
+			}
+			usedBy[alias] = name
+			aliases = append(aliases, alias)
+		}
+		org.Aliases = aliases
 		orgs[name] = org
 	}
 	cfg.Orgs = orgs
@@ -600,6 +624,7 @@ input.input-warn:focus { border-color: var(--warn) !important; }
 
   <section>
     <h2>Organizations</h2>
+    <p class="hint" style="margin-bottom:16px">Other names are optional. Each one works with <code>--org</code>, like a nickname. Separate them with commas.</p>
     <div id="orgs-list"></div>
     <button class="btn btn-ghost" onclick="addOrg()">+ Add org</button>
   </section>
@@ -663,7 +688,9 @@ function load(config) {
 
 // findOrg returns the name of the org that --org would pick for a name.
 function findOrg(name) {
-  return Object.keys(state.orgs).find(function(n) { return n.toLowerCase() === name.toLowerCase(); });
+  var is = function(n) { return n.trim().toLowerCase() === name.toLowerCase(); };
+  var orgs = Object.keys(state.orgs);
+  return orgs.find(is) || orgs.find(function(n) { return (state.orgs[n].aliases || []).some(is); });
 }
 
 function render() { renderEnvs(); renderOrgs(); renderDefaults(); }
@@ -830,8 +857,13 @@ function buildOrgCard(orgName) {
     if (state.default_org === old) state.default_org = saved.name;
     renderDefaultOrgSelect();
   });
+  var otherInp = inp('text', (state.orgs[orgName].aliases || []).join(', '), 'optional');
+  otherInp.addEventListener('change', function() {
+    state.orgs[saved.name].aliases = otherInp.value.split(',');
+  });
   var header = mk('div', 'org-header');
   header.appendChild(labeled('Org name', nameInp));
+  header.appendChild(labeled('Other names', otherInp));
   header.appendChild(rmBtn(function() {
     delete state.orgs[saved.name];
     if (state.default_org === saved.name) state.default_org = '';
@@ -968,7 +1000,7 @@ function save(exit) {
   var orgsClean = {};
   Object.keys(state.orgs).forEach(function(n) {
     var org = state.orgs[n];
-    orgsClean[n] = {from: org.from || '', api_key: org.api_key || '', envs: org.envs || {}};
+    orgsClean[n] = {from: org.from || '', aliases: org.aliases || [], api_key: org.api_key || '', envs: org.envs || {}};
   });
 
   var payload = {

@@ -63,11 +63,14 @@ func statusCmd() *cobra.Command {
 						sort.Strings(envList)
 					}
 				}
+				line := "  org: " + name
 				if len(envList) > 0 {
-					fmt.Printf("  org: %-20s  envs: %s\n", name, strings.Join(envList, ", "))
-				} else {
-					fmt.Printf("  org: %s\n", name)
+					line = fmt.Sprintf("  org: %-20s  envs: %s", name, strings.Join(envList, ", "))
 				}
+				if others := otherOrgNames(orgs[name]); len(others) > 0 {
+					line += "  also called: " + strings.Join(others, ", ")
+				}
+				fmt.Println(line)
 			}
 			return nil
 		},
