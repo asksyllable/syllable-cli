@@ -41,6 +41,9 @@ func statusCmd() *cobra.Command {
 			fmt.Printf("Default org: %s\n", defaultOrg)
 			fmt.Printf("Default env: %s\n", defaultEnv)
 			printEnvOverride()
+			if err := printSafetySettings(); err != nil {
+				return err
+			}
 			fmt.Println()
 
 			orgNames := make([]string, 0, len(orgs))

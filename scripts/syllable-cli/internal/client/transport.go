@@ -11,6 +11,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
+	"net/url"
 	"os"
 	"sort"
 	"strconv"
@@ -40,10 +41,33 @@ func (c *Client) httpClientFor(operationTimeout *time.Duration) *http.Client {
 	return &copy
 }
 
-// execute is shared by JSON, form, upload, and streaming transports. Retries
-// are opt-in and replay the already encoded request body without re-reading a
-// file or stdin. A mutating method also requires RetryWrites.
+// execute is the one point every request passes on its way out: JSON, form,
+// upload, and streaming. That is what lets Guard stop or record any of them.
 func (c *Client) execute(req *http.Request, operationTimeout *time.Duration) (*http.Response, error) {
+	retried := false
+	if c.Guard == nil {
+		return c.send(req, operationTimeout, &retried)
+	}
+	path := req.URL.EscapedPath()
+	if base, err := url.Parse(c.BaseURL); err == nil {
+		path = strings.TrimPrefix(path, strings.TrimSuffix(base.EscapedPath(), "/"))
+	}
+	finished, err := c.Guard(req.Method, path)
+	if err != nil {
+		closeRequestBody(req)
+		return nil, err
+	}
+	resp, err := c.send(req, operationTimeout, &retried)
+	if finished != nil {
+		finished(resp, err, retried)
+	}
+	return resp, err
+}
+
+// send sends a request, with retries. They are opt-in and replay the already
+// encoded request body without re-reading a file or stdin. A mutating method
+// also requires RetryWrites. It sets retried when it sends a request again.
+func (c *Client) send(req *http.Request, operationTimeout *time.Duration, retried *bool) (*http.Response, error) {
 	httpClient := c.httpClientFor(operationTimeout)
 	retries := c.Retries
 	if retries < 0 || !c.retryMethod(req.Method) || req.Body != nil && req.GetBody == nil {
@@ -80,6 +104,7 @@ func (c *Client) execute(req *http.Request, operationTimeout *time.Duration) (*h
 			copy := *httpClient
 			copy.Transport = gate
 			attemptClient = &copy
+			*retried = true
 		}
 		resp, err := attemptClient.Do(current)
 		if gate != nil {
