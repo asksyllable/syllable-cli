@@ -7,6 +7,6 @@
     "refresh-manifest": "node generate-manifest.cjs"
   },
   "dependencies": {
-    "syllable-sdk": "1.0.68"
+    "syllable-sdk": "1.0.78"
   }
 }

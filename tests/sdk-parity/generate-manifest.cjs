@@ -35,7 +35,7 @@ for (const file of fs.readdirSync(path.join(sdkRoot, 'funcs')).filter(f => f.end
 }
 fs.writeFileSync(path.join(__dirname, 'sdk-operations.json'), JSON.stringify({
   package: 'syllable-sdk', version,
-  commit: '6c6fc6f906f103b763dcffa65ccc6ea2403883d4',
+  commit: 'c0014c05527f0c5254c907f92e3d8b93997535f4',
   operations: Object.fromEntries(Object.entries(operations).sort(([a], [b]) => a.localeCompare(b))),
 }, null, 2) + '\n');
 console.log(`Snapshotted ${Object.keys(operations).length} operations from syllable-sdk@${version}`);
