@@ -346,7 +346,7 @@ syllable channels create --name NAME --service SERVICE
 syllable channels update <channel-id> --file channel.json
 
 # Channel Targets
-syllable channels targets list <channel_id>
+syllable channels targets list
 syllable channels targets get <channel_id> <target_id>
 syllable channels targets create <channel_id> --file target.json
 syllable channels targets update <channel_id> <target_id> --file target.json
@@ -356,12 +356,12 @@ syllable channels targets delete <channel_id> <target_id>
 syllable channels available-targets [--target-mode sms]
 
 # Twilio
-syllable channels twilio get
+syllable channels twilio get <channel-id>
 syllable channels twilio create --file twilio.json
 syllable channels twilio update --file twilio.json
-syllable channels twilio numbers-list
-syllable channels twilio numbers-add --file number.json
-syllable channels twilio numbers-update --file number.json
+syllable channels twilio numbers-list <channel-id>
+syllable channels twilio numbers-add <channel-id> --file number.json
+syllable channels twilio numbers-update <channel-id> --file number.json
 syllable channels twilio numbers-verify-a2p-compliance <channel-id> --phone +18042221111
 syllable channels twilio numbers-verify-a2p-compliance <channel-id> --file verification.json
 ```

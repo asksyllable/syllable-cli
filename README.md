@@ -410,17 +410,17 @@ syllable channels create --file channel.json
 syllable channels update <id> --file channel.json
 
 # Targets
-syllable channels targets list <channel-id>
+syllable channels targets list
 syllable channels targets get <channel-id> <target-id>
 syllable channels targets create <channel-id> --file target.json
 syllable channels targets update <channel-id> <target-id> --file target.json
 syllable channels targets delete <channel-id> <target-id>
 
 # Twilio integration
-syllable channels twilio get
+syllable channels twilio get <channel-id>
 syllable channels twilio create --file twilio.json
-syllable channels twilio numbers-list
-syllable channels twilio numbers-add --file number.json
+syllable channels twilio numbers-list <channel-id>
+syllable channels twilio numbers-add <channel-id> --file number.json
 syllable channels twilio numbers-verify-a2p-compliance <channel-id> --phone +18042221111
 syllable channels twilio numbers sms-setup-options <channel-id>
 syllable channels twilio numbers sms-setup <channel-id> --file sms-setup.json   # changes live telephony; purchase_action "buy" buys a number
@@ -507,7 +507,7 @@ syllable outbound batches list [--search TEXT]
 syllable outbound batches get <id>
 syllable outbound batches create --file batch.json
 syllable outbound batches results <id>
-syllable outbound batches requests <id> --file requests.json
+syllable outbound batches add-requests <id> --file requests.json
 syllable outbound batches remove-requests <id> --file requests.json
 ```
 

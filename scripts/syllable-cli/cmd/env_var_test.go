@@ -54,8 +54,9 @@ func cliProcess(settings []string, args ...string) *exec.Cmd {
 	return cmd
 }
 
-// envVarTestConfig writes a config whose default_env is prod. Each env has its
-// own server and key, and requests are recorded as "<env>:<key>".
+// envVarTestConfig writes a config whose default_env is Prod, with a capital that
+// must not matter. Each env has its own server and key, and requests are recorded
+// as "<env>:<key>".
 func envVarTestConfig(t *testing.T) (path string, requests chan string) {
 	t.Helper()
 	requests = make(chan string, 10)
@@ -71,7 +72,7 @@ func envVarTestConfig(t *testing.T) (path string, requests chan string) {
 		fmt.Fprintf(&keys, "      %s:\n        api_key: key-%s\n", env, env)
 	}
 	path = filepath.Join(t.TempDir(), "config.yaml")
-	config := "default_org: acme\ndefault_env: prod\nenvironments:\n" + environments.String() +
+	config := "default_org: acme\ndefault_env: Prod\nenvironments:\n" + environments.String() +
 		"orgs:\n  acme:\n    envs:\n" + keys.String()
 	if err := os.WriteFile(path, []byte(config), 0o600); err != nil {
 		t.Fatal(err)
@@ -88,6 +89,8 @@ func TestSyllableEnvSelectsEnvironment(t *testing.T) {
 		{"unset uses default_env", "", nil, "prod:key-prod"},
 		{"SYLLABLE_ENV overrides default_env", "dev", nil, "dev:key-dev"},
 		{"--env overrides SYLLABLE_ENV", "dev", []string{"--env", "staging"}, "staging:key-staging"},
+		{"SYLLABLE_ENV ignores capitals", "Dev", nil, "dev:key-dev"},
+		{"--env ignores capitals", "", []string{"--env", "STAGING"}, "staging:key-staging"},
 		{"unknown SYLLABLE_ENV fails", "ghost", nil, ""},
 	}
 	for _, tc := range cases {

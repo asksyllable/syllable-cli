@@ -75,7 +75,7 @@ syllable outbound batches create --file batch.json
 Requests are individual contact records. Add them to a batch:
 
 ```bash
-syllable outbound batches requests <batch_id> --file requests.json
+syllable outbound batches add-requests <batch_id> --file requests.json
 ```
 
 ```json

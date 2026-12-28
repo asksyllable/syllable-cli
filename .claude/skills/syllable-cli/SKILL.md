@@ -202,7 +202,7 @@ syllable <resource> delete <id> --yes            # destructive — see note belo
 | `models` | `usage [--retiring] [--model NAME]`: the prompts and insight tools on each AI model, with their agents and workflows. Use `--retiring` for models that are shutting off, soonest first. Dates differ by provider |
 | `tools` | `history <tool-id>` (v1.7, version history); `get` accepts name **or** numeric ID (v1.7 — IDs resolved via the list endpoint) |
 | `sessions` | `transcript <id>`, `timeline <id>`, `summary <id>`, `latency <id>`, `recording <id>`, `recording-stream --token <token>` |
-| `outbound batches` | `results <id>`, `requests <id> --file …`, `remove-requests <id> --file …` |
+| `outbound batches` | `results <id>`, `add-requests <id> --file …`, `remove-requests <id> --file …` |
 | `channels` | `get <id>` (v1.7, resolved client-side via list), `targets list/get/create/update/delete`, `available-targets`, `twilio get/create/update/numbers-list/numbers-add/numbers-update/numbers-verify-a2p-compliance` (last is v1.7). **No top-level `channels delete`** — the API has no delete-channel op; remove a target with `channels targets delete <channel-id> <target-id>` (v1.8) |
 | `agents` | `send-test-message <id> --test-id <id> [--session-start] --text "<msg>"`, `labels`, `voices [--selected-voice VOICE]`, `stt-providers [--selected-provider PROVIDER]`, `card-click <test-id> --action-id ID --action-type cta\|action` |
 | `experiments` | standard CRUD plus `start <id>`, `stop <id>`, `results <id>`; create/update use `--file` and complete variant sets |

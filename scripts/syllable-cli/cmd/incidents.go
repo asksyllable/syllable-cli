@@ -42,8 +42,8 @@ func incidentsCmd() *cobra.Command {
   # Delete an incident
   syllable incidents delete 4
 
-  # List organizations affected by an incident
-  syllable incidents organizations 4`,
+  # List organizations for incidents
+  syllable incidents organizations`,
 	}
 
 	cmd.AddCommand(incidentsListCmd())

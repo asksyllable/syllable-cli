@@ -587,12 +587,14 @@ func resolveAPIKey() (string, error) {
 }
 
 // resolveEnvName returns the active environment name from --env flag, SYLLABLE_ENV,
-// or default_env in config (in that priority order).
+// or default_env in config (in that priority order). Viper lowercases the names in
+// config, so capitals don't matter here either.
 func resolveEnvName() string {
-	if env := viper.GetString("env"); env != "" {
-		return env
+	env := viper.GetString("env")
+	if env == "" {
+		env = viper.GetString("default_env")
 	}
-	return viper.GetString("default_env")
+	return strings.ToLower(env)
 }
 
 // printEnvOverride tells status and envs readers that SYLLABLE_ENV, not the
