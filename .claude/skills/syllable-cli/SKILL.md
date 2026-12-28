@@ -9,13 +9,13 @@ description: |
 
 A Go CLI for managing the Syllable AI platform. Source and releases: **https://github.com/asksyllable/syllable-cli**
 
-> **Docs synced to CLI v2.9.1** — bump this marker whenever these docs are updated for a new release.
+> **Docs synced to CLI v2.12.0** — bump this marker whenever these docs are updated for a new release. For older changes, see the [release notes](https://github.com/asksyllable/syllable-cli/releases).
 >
-> v2.9.1 (patch) highlights: field-only spec sync. Upstream spec refresh; no user-visible changes.
+> v2.12.0 (minor) highlights: an org can have other names. Set them in `syllable setup`; `--org` accepts any of them, and `syllable status` lists them after "also called". Since v2.11.1, `--env` ignores capital letters.
 >
-> v2.8.0 (minor) highlights: spec sync with new generated commands. New `channels twilio numbers sms-setup-options <channel-id>` lists a Twilio channel's messaging services, SMS-capable numbers, and any pending number purchase. New `channels twilio numbers sms-setup <channel-id> --file body.json` sets up SMS on an existing number (`source: existing`) or a new one (`source: new`; `purchase_action` is `check` by default, or `buy`); it changes live telephony and `buy` purchases a number, so preview with `--dry-run`. `channels available-targets` gains `--target-mode` (voice, chat, sms, email, whatsapp) to exclude only assignments in that mode. `sessions get` can now get a 202 while a session's details are still processing: the table view says so and how long to wait, and `-o json` prints the API's body (`code: SESSION_NOT_YET_AVAILABLE`, `retry_after_seconds`). Pronunciation CSV uploads return a new `warnings` list. New voices: ElevenLabs v4 voices (Flint, Jarnathan, Jessica, Lauren, Wyatt) with voice model `eleven_v4_turbo`, and Google Vindemiatrix in Cantonese and Swahili.
+> v2.11.0 (minor) highlights: the safety switches `SYLLABLE_READONLY`, `SYLLABLE_ALLOW_DELETE`, and `SYLLABLE_WRITE_LOG` (see **Safety switches** below).
 >
-> v2.7.2 (patch) highlights: field-only spec sync. `prompts create`: `PromptCreateRequest.name` now has `maxLength: 255` (enforced by the API). `prompts update`: `PromptUpdateRequest.name` now has `maxLength: 255` (enforced by the API).
+> v2.10.0 (minor) highlights: `--all` on list commands reads the whole list in small pages. New `models usage` lists the prompts, agents, and insight tools that use each model; `--retiring` keeps only models that have a shutoff date or are no longer offered.
 
 ## Installation
 
@@ -128,7 +128,7 @@ If `default_org` is set in `~/.syllable/config.yaml`, it's used when `--org` is 
 | `--dry-run` | -- | `false` | Preview API requests without executing them |
 | `--debug` | -- | `false` | Print HTTP request/response details to stderr |
 
-**Safety switches:** the user can set these environment variables. If one refuses a command, tell them and let them decide. Never turn a switch off yourself. `--dry-run` always works, and `syllable status` lists the switches that are set.
+**Safety switches:** the user can set these environment variables. If one refuses a command, tell them and let them decide. Never turn a switch off yourself. `--dry-run` always works, and `syllable status` lists the switches that are set. They need CLI 2.11.0 or newer: an older one ignores them without a warning, so check that `syllable status` lists them.
 
 - `SYLLABLE_READONLY=true` refuses every change. Lookups, test messages, and voice samples still work.
 - `SYLLABLE_ALLOW_DELETE=false` refuses every delete, even with `--yes`. When the user approves one exact delete, put `SYLLABLE_ALLOW_DELETE=true` in front of that command.
@@ -287,6 +287,7 @@ syllable --env staging prompts update 950 --file prompt-update.json
 - Create/update commands read a JSON body from `--file path/to/body.json` or `--file -` for stdin
 - List commands default to 25 results per page. Use `--all` to read the whole list, or `--limit` and `--page` for one page
 - **Bulk analysis with JSON list output:** `prompts list -o json` returns full prompt text (`context` field), `agent_count`, `llm_config`, `tools`, and all metadata for every prompt in a single call. This is far more efficient than calling `prompts get` on each prompt individually. The same applies to other resources — `agents list -o json`, `tools list -o json`, etc. all return complete objects. Use `--all` to fetch every resource for audits, bulk analysis, or scripting. It reads in small pages, because one request with a high `--limit` can take longer than the 30-second timeout in a big org.
+- **Big agent lists:** each agent comes with its whole prompt and the definition of every tool, so a few hundred agents are slow to download. When you don't need those, ask only for the fields you do: `agents list --all --api-fields id,name,prompt_id -o json`. In one org, 200 agents took 2 seconds that way instead of 15.
 - Source and releases: https://github.com/asksyllable/syllable-cli
 
 ## References
