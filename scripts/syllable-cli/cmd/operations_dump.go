@@ -16,7 +16,7 @@ type operationEntry struct {
 	Method  string `json:"method"`
 	Path    string `json:"path"`
 	// Flags lists the command's own flags other than --file and the query
-	// flags bound from the spec. On an operation with a request body, these are
+	// flags bound from the spec, and --all. On an operation with a request body, these are
 	// treated as flags that build the body inline (an over-approximation, so
 	// automation errs toward asking a human).
 	Flags []string `json:"flags"`
@@ -100,7 +100,7 @@ func newOperationEntry(root, target *cobra.Command, operation sdkOperation) oper
 	}
 	flags := []string{}
 	target.LocalNonPersistentFlags().VisitAll(func(f *pflag.Flag) {
-		if f.Name == "file" || f.Name == "help" || query[f.Name] {
+		if f.Name == "file" || f.Name == "help" || f.Name == allPagesFlag || query[f.Name] {
 			return
 		}
 		flags = append(flags, f.Name)

@@ -70,7 +70,7 @@ syllable custom-messages get <custom_message_id> --org <source-org> --env <sourc
 **Step 3: Resolve tools in target org**
 
 ```bash
-syllable tools list --org <target-org> --env <target-env> --limit 200 -o json \
+syllable tools list --org <target-org> --env <target-env> --all -o json \
   | python3 -c "import json,sys; d=json.load(sys.stdin); [print(i['name']) for i in d['items']]"
 ```
 
@@ -125,7 +125,7 @@ Update the same prompt text change across multiple agents (e.g., adding a holida
 **Step 1: List agents and identify which share the same prompt**
 
 ```bash
-syllable agents list --org <org> --limit 100 -o json \
+syllable agents list --org <org> --all -o json \
   | python3 -c "
 import json, sys
 data = json.load(sys.stdin)
@@ -162,7 +162,7 @@ Change a variable value (e.g., a transfer phone number) across multiple agents.
 **Step 1: List agents and find those with the target variable**
 
 ```bash
-syllable agents list --org <org> --limit 100 -o json \
+syllable agents list --org <org> --all -o json \
   | python3 -c "
 import json, sys
 data = json.load(sys.stdin)
@@ -192,7 +192,7 @@ Replace an old tool with a new one across all prompts that reference it.
 
 ```bash
 # Find all prompts using the old tool
-syllable prompts list --org <org> --limit 100 -o json \
+syllable prompts list --org <org> --all -o json \
   | python3 -c "
 import json, sys
 data = json.load(sys.stdin)
